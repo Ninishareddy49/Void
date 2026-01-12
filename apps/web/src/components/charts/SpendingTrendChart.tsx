@@ -59,7 +59,7 @@ export function SpendingTrendChart({ data, height = 200 }: SpendingTrendChartPro
         />
         
         <YAxis
-          tickFormatter={(v) => `$${v >= 1000 ? `${(v/1000).toFixed(0)}k` : v}`}
+          tickFormatter={(v) => `₹${v >= 1000 ? `${(v/1000).toFixed(0)}k` : v}`}
           stroke="transparent"
           tick={{ fill: 'rgba(255,255,255,0.35)', fontSize: 11 }}
           tickLine={false}
@@ -77,7 +77,7 @@ export function SpendingTrendChart({ data, height = 200 }: SpendingTrendChartPro
                 <div className="bg-[#0c0c0c]/95 backdrop-blur-xl border border-white/10 rounded-xl px-4 py-3 shadow-2xl">
                   <p className="text-white font-semibold text-sm mb-1">{formatDate(data.date)}</p>
                   <p className="text-cyan-400 text-sm">
-                    ${data.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    ₹{data.amount.toLocaleString('en-IN', { minimumFractionDigits: 0 })}
                   </p>
                 </div>
               )

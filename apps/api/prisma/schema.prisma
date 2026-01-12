@@ -20,6 +20,7 @@ model User {
   name          String
   role          Role      @default(USER)
   avatarUrl     String?
+  password      String    @default("") // Hashed password
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

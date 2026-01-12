@@ -7,6 +7,12 @@ import healthRouter from './routes/health'
 import usersRouter from './routes/users'
 import transactionsRouter from './routes/transactions'
 import alertsRouter from './routes/alerts'
+import authRouter from './routes/auth'
+import creditScoreRouter from './routes/credit-score'
+import investmentsRouter from './routes/investments'
+import stocksRouter from './routes/stocks'
+import subscriptionsRouter from './routes/subscriptions'
+import analyticsRouter from './routes/analytics'
 
 dotenv.config()
 
@@ -31,6 +37,12 @@ app.use('/health', healthRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/transactions', transactionsRouter)
 app.use('/api/alerts', alertsRouter)
+app.use('/api/auth', authRouter)
+app.use('/api/credit-score', creditScoreRouter)
+app.use('/api/investments', investmentsRouter)
+app.use('/api/stocks', stocksRouter)
+app.use('/api/subscriptions', subscriptionsRouter)
+app.use('/api/analytics', analyticsRouter)
 
 // 404 Handler
 app.use((_req, res) => {

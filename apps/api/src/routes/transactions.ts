@@ -93,7 +93,7 @@ router.get('/stats', async (req, res) => {
     else if (fraudCount > 1) riskLevel = 'MEDIUM'
     
     const stats = {
-      totalBalance: 24563.00 + totalIncome - totalExpenses, // Base balance
+      totalBalance: 24563 + totalIncome - totalExpenses, // Base balance
       monthlyIncome: totalIncome,
       monthlyExpenses: totalExpenses,
       netCashFlow: totalIncome - totalExpenses,
@@ -167,6 +167,25 @@ router.post('/generate', async (req, res) => {
       })),
       skipDuplicates: true
     })
+
+    // Create alerts for fraud transactions
+    try {
+      const fraudTxns = result.transactions.filter((t: any) => t.is_fraud || (t.fraud_score || 0) > 0.7)
+      if (fraudTxns.length > 0) {
+        await prisma.alert.createMany({
+          data: fraudTxns.map((t: any) => ({
+            userId: user!.id,
+            type: 'FRAUD_DETECTED',
+            title: 'Suspicious Activity Detected',
+            message: `Transaction of ₹${Math.abs(t.amount)} at ${t.merchant} was flagged by our ML systems.`,
+            severity: (t.fraud_score || 0) > 0.85 ? 'CRITICAL' : 'HIGH',
+            isRead: false
+          }))
+        })
+      }
+    } catch (error) {
+      console.error('Failed to create alerts during generation:', error)
+    }
     
     res.json({
       transactions: result.transactions,
@@ -231,13 +250,17 @@ router.post('/', async (req, res) => {
     
     // Create fraud alert if needed
     if (isFraud) {
+      let severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' = 'MEDIUM'
+      if (fraudScore > 0.8) severity = 'CRITICAL'
+      else if (fraudScore > 0.6) severity = 'HIGH'
+
       await prisma.alert.create({
         data: {
           userId,
           type: 'FRAUD_DETECTED',
           title: 'Suspicious Transaction Detected',
-          message: `Transaction of $${Math.abs(amount)} at ${merchant} flagged as potentially fraudulent`,
-          severity: fraudScore > 0.8 ? 'CRITICAL' : fraudScore > 0.6 ? 'HIGH' : 'MEDIUM'
+          message: `Transaction of ₹${Math.abs(amount)} at ${merchant} flagged as potentially fraudulent`,
+          severity
         }
       })
     }

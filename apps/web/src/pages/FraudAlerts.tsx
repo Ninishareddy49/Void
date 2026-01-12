@@ -14,6 +14,7 @@ import {
   Info
 } from 'lucide-react'
 import { useTheme, type ThemeColors } from '../context/ThemeContext'
+import { useAuth } from '../context/AuthContext'
 import { api, type Transaction } from '../services/api'
 
 interface FraudAlert {
@@ -38,99 +39,54 @@ const chamferLg: React.CSSProperties = {
   clipPath: 'polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px)'
 }
 
-const getMockAlerts = (): FraudAlert[] => [
-  {
-    id: 'alert-1',
-    transaction: { id: 'txn-1', user_id: 'demo', amount: -5000, merchant: 'Unknown ATM', category: 'Cash', type: 'DEBIT', timestamp: new Date().toISOString(), is_fraud: true, fraud_score: 0.92, day_of_week: 1 },
-    fraud_score: 0.92,
-    risk_level: 'CRITICAL',
-    reasons: ['Unusual transaction amount (5x avg)', 'Transaction at 3 AM', 'New ATM location'],
-    status: 'pending',
-    timestamp: new Date().toISOString()
-  },
-  {
-    id: 'alert-2', 
-    transaction: { id: 'txn-2', user_id: 'demo', amount: -2500, merchant: 'Crypto Exchange', category: 'Crypto', type: 'DEBIT', timestamp: new Date().toISOString(), is_fraud: true, fraud_score: 0.78, day_of_week: 3 },
-    fraud_score: 0.78,
-    risk_level: 'HIGH',
-    reasons: ['High-risk merchant category', 'First crypto transaction'],
-    status: 'pending',
-    timestamp: new Date().toISOString()
-  }
-]
-
 export function FraudAlerts() {
   const { colors } = useTheme()
+  const { user } = useAuth()
   const [alerts, setAlerts] = useState<FraudAlert[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [selectedAlert, setSelectedAlert] = useState<FraudAlert | null>(null)
   const [filter, setFilter] = useState<'all' | 'pending' | 'reviewed'>('all')
 
   const loadAlerts = useCallback(async () => {
+    if (!user?.id) return
     setIsLoading(true)
     try {
-      const result = await api.generateTransactions({
-        user_id: 'demo-user',
-        days: 30,
-        transactions_per_day: 5,
-        fraud_rate: 0.15,
-        spending_profile: 'moderate',
-        income_level: 'medium'
+      const result = await api.getTransactions(user.id, 500)
+      
+      // Fix mapping: API returns camelCase (isFraud), interface expects snake_case (is_fraud)
+      const mappedTransactions = (result.transactions as any[]).map(t => ({
+        ...t,
+        is_fraud: t.isFraud || t.is_fraud || false,
+        fraud_score: t.fraudScore || t.fraud_score || 0,
+        user_id: t.userId || t.user_id,
+        timestamp: t.timestamp
+      }))
+      
+      const fraudulent = mappedTransactions.filter((t: any) => t.is_fraud || t.fraud_score > 0.4)
+      
+      const mappedAlerts: FraudAlert[] = fraudulent.map((txn: any) => {
+        let risk: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' = 'MEDIUM'
+        if (txn.fraud_score > 0.8) risk = 'CRITICAL'
+        else if (txn.fraud_score > 0.6) risk = 'HIGH'
+        
+        return {
+          id: txn.id,
+          transaction: txn,
+          fraud_score: txn.fraud_score,
+          risk_level: risk,
+          reasons: txn.fraud_reasons || ['Pattern mismatch detected', 'Unusual activity'],
+          status: 'pending',  
+          timestamp: txn.timestamp
+        }
       })
 
-      const scoredAlerts: FraudAlert[] = []
-      
-      for (const txn of result.transactions) {
-        try {
-          const response = await fetch('http://localhost:8000/api/fraud/score', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              amount: Math.abs(txn.amount),
-              merchant: txn.merchant,
-              category: txn.category,
-              timestamp: txn.timestamp,
-              type: txn.type
-            })
-          })
-          
-          if (response.ok) {
-            const score = await response.json()
-            if (score.fraud_score > 0.4 || txn.is_fraud) {
-              scoredAlerts.push({
-                id: txn.id,
-                transaction: txn,
-                fraud_score: score.fraud_score,
-                risk_level: score.risk_level,
-                reasons: score.reasons,
-                status: 'pending',
-                timestamp: txn.timestamp
-              })
-            }
-          }
-        } catch {
-          if (txn.is_fraud) {
-            scoredAlerts.push({
-              id: txn.id,
-              transaction: txn,
-              fraud_score: 0.85,
-              risk_level: 'HIGH',
-              reasons: ['Flagged by transaction generator'],
-              status: 'pending',
-              timestamp: txn.timestamp
-            })
-          }
-        }
-      }
-
-      scoredAlerts.sort((a, b) => b.fraud_score - a.fraud_score)
-      setAlerts(scoredAlerts.slice(0, 20))
+      mappedAlerts.sort((a, b) => b.fraud_score - a.fraud_score)
+      setAlerts(mappedAlerts)
     } catch (error) {
       console.error('Failed to load alerts:', error)
-      setAlerts(getMockAlerts())
     }
     setIsLoading(false)
-  }, [])
+  }, [user])
 
   useEffect(() => {
     loadAlerts()
@@ -314,7 +270,7 @@ function AlertCard({ alert, isSelected, onClick, colors, delay }: { alert: Fraud
       </div>
 
       <div style={{ textAlign: 'right' }}>
-        <p style={{ fontWeight: 600, fontSize: '16px', color: colors.danger }}>${Math.abs(alert.transaction.amount).toLocaleString()}</p>
+        <p style={{ fontWeight: 600, fontSize: '16px', color: colors.danger }}>₹{Math.abs(alert.transaction.amount).toLocaleString()}</p>
         <p style={{ fontSize: '12px', color: colors.textMuted }}>Score: {(alert.fraud_score * 100).toFixed(0)}%</p>
       </div>
 
@@ -348,7 +304,7 @@ function AlertDetailPanel({ alert, colors, onDismiss, onReview, onClose }: { ale
         <h4 style={{ fontSize: '14px', fontWeight: 600, color: colors.textSecondary, marginBottom: '12px' }}>Transaction</h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <DetailRow label="Merchant" value={alert.transaction.merchant} colors={colors} />
-          <DetailRow label="Amount" value={`$${Math.abs(alert.transaction.amount).toLocaleString()}`} colors={colors} />
+          <DetailRow label="Amount" value={`₹${Math.abs(alert.transaction.amount).toLocaleString()}`} colors={colors} />
           <DetailRow label="Category" value={alert.transaction.category} colors={colors} />
           <DetailRow label="Time" value={new Date(alert.timestamp).toLocaleString()} colors={colors} />
         </div>

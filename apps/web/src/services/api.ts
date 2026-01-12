@@ -80,12 +80,22 @@ export interface FraudPrediction {
 }
 
 export interface CreditScoreResult {
-  user_id: string
+  userId: string
   score: number
-  risk_tier: string
+  riskTier: string
   explanation: string
   factors: Array<{ name: string; status: string; impact: string; description: string }>
   recommendations: string[]
+}
+
+export interface AuthResponse {
+  token: string
+  user: {
+    id: string
+    name: string
+    email: string
+    role: string
+  }
 }
 
 // ============================================
@@ -93,6 +103,68 @@ export interface CreditScoreResult {
 // ============================================
 
 class ApiService {
+  private token: string | null = localStorage.getItem('auth_token')
+
+  setToken(token: string | null) {
+    this.token = token
+    if (token) localStorage.setItem('auth_token', token)
+    else localStorage.removeItem('auth_token')
+  }
+
+  private getHeaders() {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (this.token) headers['Authorization'] = `Bearer ${this.token}`
+    return headers
+  }
+
+  // -----------------------------------------
+  // AUTH
+  // -----------------------------------------
+
+  async login(email: string, password: string): Promise<AuthResponse> {
+    const response = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    })
+    if (!response.ok) {
+        const err = await response.json()
+        throw new Error(err.error || 'Login failed')
+    }
+    const data = await response.json()
+    this.setToken(data.token)
+    return data
+  }
+
+  async register(email: string, password: string, name: string): Promise<AuthResponse> {
+    const response = await fetch(`${API_BASE}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name })
+    })
+    if (!response.ok) {
+        const err = await response.json()
+        throw new Error(err.error || 'Registration failed')
+    }
+    const data = await response.json()
+    this.setToken(data.token)
+    return data
+  }
+
+  async getMe(): Promise<AuthResponse['user']> {
+    if (!this.token) throw new Error('No token')
+    const response = await fetch(`${API_BASE}/api/auth/me`, {
+      headers: this.getHeaders() // Should include token
+    })
+    if (!response.ok) throw new Error('Failed to fetch user')
+    const data = await response.json()
+    return data.user
+  }
+
+  async logout() {
+    this.setToken(null)
+  }
+
   // -----------------------------------------
   // TRANSACTIONS
   // -----------------------------------------
@@ -102,7 +174,9 @@ class ApiService {
       const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
       if (userId) params.append('userId', userId)
       
-      const response = await fetch(`${API_BASE}/api/transactions?${params}`)
+      const response = await fetch(`${API_BASE}/api/transactions?${params}`, {
+        headers: this.getHeaders()
+      })
       if (!response.ok) throw new Error('Failed to fetch transactions')
       return response.json()
     } catch (error) {
@@ -116,11 +190,14 @@ class ApiService {
       const params = new URLSearchParams({ days: String(days) })
       if (userId) params.append('userId', userId)
       
-      const response = await fetch(`${API_BASE}/api/transactions/stats?${params}`)
+      const response = await fetch(`${API_BASE}/api/transactions/stats?${params}`, {
+        headers: this.getHeaders()
+      })
       if (!response.ok) throw new Error('Failed to fetch stats')
       const data = await response.json()
       return data.stats
     } catch (error) {
+      // Return mock stats if needed, or rethrow
       console.error('getTransactionStats error:', error)
       throw error
     }
@@ -132,20 +209,16 @@ class ApiService {
   
   async generateTransactions(config: GeneratorConfig = {}): Promise<GeneratorResponse> {
     try {
-      const response = await fetch(`${ML_BASE}/api/generator/generate`, {
+      // Call BACKEND (which calls ML Service and saves to DB)
+      // Map config keys to what backend expects if different
+      const response = await fetch(`${API_BASE}/api/transactions/generate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.getHeaders(),
         body: JSON.stringify({
-          user_id: config.user_id || crypto.randomUUID(),
-          days: config.days || 30,
-          transactions_per_day: config.transactions_per_day || 5,
-          fraud_rate: config.fraud_rate || 0.03,
-          include_income: config.include_income ?? true,
-          include_subscriptions: config.include_subscriptions ?? true,
-          volatility: config.volatility || 0.3,
-          spending_profile: config.spending_profile || 'moderate',
-          income_level: config.income_level || 'medium',
-          stress_scenario: config.stress_scenario || false
+           userId: config.user_id, // Backend expects userId
+           days: config.days,
+           transactionsPerDay: config.transactions_per_day,
+           fraudRate: config.fraud_rate
         })
       })
       
@@ -164,7 +237,8 @@ class ApiService {
       return response.json()
     } catch (error) {
       console.error('getCategories error:', error)
-      throw error
+      // Use fallback list
+      return { categories: ['Food', 'Shopping', 'Travel', 'Utilities', 'Entertainment', 'Health', 'Education', 'Uncategorized'], details: {} }
     }
   }
   
@@ -175,7 +249,7 @@ class ApiService {
       return response.json()
     } catch (error) {
       console.error('getProfileOptions error:', error)
-      throw error
+      return { spending_profiles: ['frugal', 'moderate', 'lavish'], income_levels: ['low', 'medium', 'high'], descriptions: {} }
     }
   }
   
@@ -214,7 +288,7 @@ class ApiService {
       return response.json()
     } catch (error) {
       console.error('getFraudStats error:', error)
-      throw error
+      return {}
     }
   }
   
@@ -243,6 +317,35 @@ class ApiService {
       return response.json()
     } catch (error) {
       console.error('calculateCreditScore error:', error)
+      throw error
+    }
+  }
+
+  // Orchestrated Backend Calls
+  async getCreditScore(userId: string): Promise<CreditScoreResult> {
+    try {
+      const response = await fetch(`${API_BASE}/api/credit-score?userId=${userId}`, {
+        headers: this.getHeaders()
+      })
+      if (!response.ok) throw new Error('Failed to fetch credit score')
+      return response.json()
+    } catch (error) {
+      console.error('getCreditScore error:', error)
+      throw error
+    }
+  }
+
+  async refreshCreditScore(userId: string): Promise<CreditScoreResult> {
+    try {
+      const response = await fetch(`${API_BASE}/api/credit-score/calculate`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ userId })
+      })
+      if (!response.ok) throw new Error('Failed to refresh credit score')
+      return response.json()
+    } catch (error) {
+      console.error('refreshCreditScore error:', error)
       throw error
     }
   }

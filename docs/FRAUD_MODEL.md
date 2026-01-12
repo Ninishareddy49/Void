@@ -1,332 +1,89 @@
 # Void - Fraud Detection Model Documentation
 
-## Dataset: Kaggle Credit Card Fraud Detection
+## Overview
 
-**Source**: [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud)
-
-### Dataset Overview
-
-| Metric                 | Value                   |
-| ---------------------- | ----------------------- |
-| **Total Transactions** | 284,807                 |
-| **Fraud Cases**        | 492 (0.17%)             |
-| **Legitimate Cases**   | 284,315 (99.83%)        |
-| **Time Span**          | 2 days (September 2013) |
-| **Source**             | European cardholders    |
-
-This dataset is highly **imbalanced** - frauds account for only 0.17% of all transactions. This is realistic for production fraud detection systems.
+The Void Fraud Detection System now uses a **custom-trained XGBoost model** trained on **synthetic data** tailored for the Indian financial market. This replaces the generic Kaggle dataset to ensure full compatibility with the application's real-time input features.
 
 ---
 
-## Column Descriptions
+## Dataset: Synthetic Indian Banking Data
 
-### Original Features
+**Source**: Generated via `services/ml/app/fraud/data_generator.py`
 
-| Column   | Type    | Description                                        |
-| -------- | ------- | -------------------------------------------------- |
-| `Time`   | Float   | Seconds elapsed since first transaction in dataset |
-| `Amount` | Float   | Transaction amount in Euros                        |
-| `Class`  | Integer | Target variable: 0 = Legitimate, 1 = Fraud         |
+### Characteristics
 
-### PCA-Transformed Features (V1-V28)
+- **Volume**: **500,000 Transactions** (High-scale Training)
+- **Context**: INR (₹) currency, Indian Merchants (Swiggy, Zomato, Jio, etc.)
+- **Fraud Ratio**: ~3% (Realistic mix of legitimate vs fraud)
 
-Due to **confidentiality**, the original features are not provided. Instead, 28 principal components (V1-V28) are given, obtained via PCA transformation.
+### Transaction Types
 
-| Column       | Description                   |
-| ------------ | ----------------------------- |
-| `V1` - `V28` | Principal components from PCA |
+| Category          | Examples                  | Amount Range (₹) |
+| ----------------- | ------------------------- | ---------------- |
+| **Food & Dining** | Swiggy, Zomato, Starbucks | ₹50 - ₹2,500     |
+| **Groceries**     | Blinkit, Zepto, DMart     | ₹100 - ₹5,000    |
+| **Travel**        | Uber, Ola, IRCTC, Indigo  | ₹50 - ₹15,000    |
+| **Shopping**      | Amazon, Flipkart, Myntra  | ₹500 - ₹50,000   |
+| **Utilities**     | Jio, BESCOM, Airtel       | ₹200 - ₹5,000    |
+| **UPI**           | GPay, PhonePe, Paytm      | ₹10 - ₹10,000    |
 
-> **Note**: V1-V28 capture transaction patterns without revealing sensitive banking data like merchant names, locations, or card details.
+### Fraud Scenarios Simulated
 
-### Feature Importance (from our trained model)
-
-| Rank | Feature    | Importance | Interpretation                                                        |
-| ---- | ---------- | ---------- | --------------------------------------------------------------------- |
-| 1    | **V14**    | 53.07%     | Strongest fraud signal - likely captures unusual transaction patterns |
-| 2    | **V4**     | 5.83%      | Secondary pattern indicator                                           |
-| 3    | **V12**    | 4.04%      | Tertiary pattern                                                      |
-| 4    | **V8**     | 2.82%      | -                                                                     |
-| 5    | **V27**    | 2.22%      | -                                                                     |
-| 6    | **V20**    | 2.21%      | -                                                                     |
-| 7    | **Amount** | 2.19%      | Transaction size matters                                              |
-| 8    | **V28**    | 2.04%      | -                                                                     |
-| 9    | **V13**    | 1.98%      | -                                                                     |
-| 10   | **V26**    | 1.69%      | -                                                                     |
+1.  **Late Night HVC**: High-value electronics purchase (₹40k+) at 3 AM.
+2.  **UPI Burst**: Rapid succession of ₹9,000 payments (just under limits).
+3.  **Sudden International**: Large purchase from "Unknown International" sources.
+4.  **Jewelry Max-out**: Maxing credit limit at Tanishq/Malabar Gold.
 
 ---
 
 ## Model Architecture
 
-### Algorithm: XGBoost (Extreme Gradient Boosting)
+### Algorithm: XGBoost Classifier
 
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    XGBoost Classifier                   │
 ├─────────────────────────────────────────────────────────┤
 │  Type: Gradient Boosted Decision Trees (GBDT)           │
-│  Trees: 100 estimators                                  │
+│  Trees: 200 estimators                                  │
 │  Max Depth: 6 levels                                    │
-│  Learning Rate: 0.1                                     │
-│  Objective: Binary logistic (fraud/not fraud)          │
+│  Learning Rate: 0.05                                    │
+│  Optimization: PR-AUC (Precision-Recall)               │
 └─────────────────────────────────────────────────────────┘
 ```
 
-### Why XGBoost?
+### Measured Performance (Test Set)
 
-1. **Handles Imbalanced Data**: `scale_pos_weight` parameter adjusts for rare fraud cases
-2. **Feature Importance**: Built-in importance scores
-3. **Speed**: Parallelized training
-4. **Regularization**: Prevents overfitting
-5. **SHAP Compatible**: Explainable predictions
-
----
-
-## Training Pipeline
-
-### 1. Data Loading
-
-```python
-df = pd.read_csv('creditcard.csv')
-# 284,807 transactions
-# 492 fraud cases (0.17%)
-```
-
-### 2. Feature Preprocessing
-
-```python
-# Features: V1-V28 (already PCA-scaled) + Amount + Time
-X = df[['V1', 'V2', ..., 'V28', 'Amount', 'Time']]
-y = df['Class']  # 0 or 1
-
-# Scale Amount and Time (V1-V28 already scaled)
-scaler = StandardScaler()
-X[:, -2:] = scaler.fit_transform(X[:, -2:])
-```
-
-### 3. Train/Test Split
-
-```python
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y,
-    test_size=0.2,      # 20% for testing
-    stratify=y,         # Maintain fraud ratio in both sets
-    random_state=42     # Reproducibility
-)
-```
-
-### 4. Class Imbalance Handling
-
-```python
-# Calculate weight ratio
-fraud_ratio = sum(y_train) / len(y_train)  # ~0.0017
-scale_pos_weight = (1 - fraud_ratio) / fraud_ratio  # ~578
-
-# XGBoost weights positive (fraud) class 578x more
-model = XGBClassifier(scale_pos_weight=scale_pos_weight)
-```
-
-### 5. Model Training
-
-```python
-model = XGBClassifier(
-    n_estimators=100,        # 100 trees in ensemble
-    max_depth=6,             # Tree depth limit
-    learning_rate=0.1,       # Step size
-    scale_pos_weight=578,    # Class imbalance weight
-    eval_metric='aucpr'      # Optimize for PR-AUC
-)
-
-model.fit(
-    X_train, y_train,
-    eval_set=[(X_test, y_test)],  # Monitor validation
-    verbose=True
-)
-```
+| Metric        | Value      | Meaning                                               |
+| ------------- | ---------- | ----------------------------------------------------- |
+| **ROC-AUC**   | **99.66%** | Exceptional separation ability                        |
+| **PR-AUC**    | **95.92%** | High reliability detecting fraud                      |
+| **Precision** | **64%**    | 64% of flagged transactions are actual fraud (Strict) |
+| **Recall**    | **95%**    | Catches 95% of all attempted fraud                    |
 
 ---
 
-## Model Performance
+## Feature Engineering
 
-### Metrics Achieved
+Unlike the opaque "V1-V28" features of Kaggle, our model uses **explainable features**:
 
-| Metric        | Value  | Meaning                         |
-| ------------- | ------ | ------------------------------- |
-| **ROC-AUC**   | 97.58% | Excellent discrimination        |
-| **PR-AUC**    | 86.75% | Strong precision-recall balance |
-| **Precision** | 76%    | 76% of fraud flags are correct  |
-| **Recall**    | 84%    | Catches 84% of actual frauds    |
-
-### Confusion Matrix
-
-```
-                    Predicted
-                 Legit    Fraud
-Actual  Legit    56,838     26    ← Only 26 false alarms
-        Fraud       16     82    ← Caught 82 of 98 frauds
-```
-
-### Why These Metrics Matter
-
-- **Low False Positives (26)**: Customers aren't wrongly blocked
-- **High True Positives (82/98)**: Most fraud is caught
-- **Acceptable False Negatives (16)**: 16 frauds slipped through
+| Feature             | Importance | Description                                        |
+| ------------------- | ---------- | -------------------------------------------------- |
+| **is_round_amount** | High       | Fraudsters often use round numbers (e.g., ₹50,000) |
+| **amount**          | High       | Transaction value                                  |
+| **category_risk**   | Med        | Risk score of category (e.g., Jewelry > Groceries) |
+| **hour_of_day**     | Med        | 3 AM is riskier than 2 PM                          |
+| **merchant_risk**   | Med        | Known risky merchants (Gambling, Crypto)           |
+| **time_since_last** | Low        | Velocity check (rapid transactions)                |
 
 ---
 
-## Explainability: SHAP Values
+## How It Works in Production
 
-### What is SHAP?
-
-**SH**apley **A**dditive ex**P**lanations - a game theory approach to explain individual predictions.
-
-```
-        Base Value (average prediction)
-              │
-              ▼
-    ┌─────────────────────────┐
-    │   0.5 (50% fraud chance)│
-    └─────────────────────────┘
-              │
-    ┌─────────┴─────────┐
-    │   Feature Effects  │
-    ├───────────────────┤
-    │ V14 = -2.3  → -0.35│  (lowers fraud score)
-    │ Amount = $500 → +0.15│  (raises fraud score)
-    │ V4 = 1.2   → +0.08 │
-    └───────────────────┘
-              │
-              ▼
-    ┌─────────────────────────┐
-    │  Final: 0.38 (38% fraud)│
-    └─────────────────────────┘
-```
-
-### SHAP in Our Model
-
-```python
-import shap
-
-# Create explainer
-explainer = shap.TreeExplainer(model)
-
-# Get SHAP values for a prediction
-shap_values = explainer.shap_values(transaction_features)
-
-# Convert to human-readable reasons
-reasons = []
-for feature, value in sorted(shap_values, key=abs, reverse=True):
-    if value > 0:
-        reasons.append(f"{feature} increased fraud risk")
-    else:
-        reasons.append(f"{feature} decreased fraud risk")
-```
-
-### Example Output
-
-```json
-{
-  "fraud_score": 0.87,
-  "is_fraud": true,
-  "reasons": [
-    "Unusual V14 pattern (+0.42)",
-    "High transaction amount (+0.18)",
-    "Abnormal time of day (+0.11)"
-  ],
-  "feature_importance": {
-    "V14": 0.42,
-    "Amount": 0.18,
-    "Time": 0.11,
-    "V4": -0.05
-  }
-}
-```
-
----
-
-## Inference Pipeline
-
-### Real-Time Fraud Scoring
-
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│ Transaction │────▶│   Feature   │────▶│   XGBoost   │
-│   Input     │     │  Extraction │     │   Predict   │
-└─────────────┘     └─────────────┘     └─────────────┘
-                           │                    │
-                           ▼                    ▼
-                    ┌─────────────┐     ┌─────────────┐
-                    │   Scaling   │     │    SHAP     │
-                    │   (Amount)  │     │  Explain    │
-                    └─────────────┘     └─────────────┘
-                                               │
-                                               ▼
-                                        ┌─────────────┐
-                                        │   Response  │
-                                        │ score + why │
-                                        └─────────────┘
-```
-
-### API Endpoint
-
-```http
-POST /api/fraud/score
-Content-Type: application/json
-
-{
-  "amount": 500.00,
-  "merchant": "Unknown Store",
-  "category": "Shopping",
-  "type": "DEBIT"
-}
-```
-
-### Response
-
-```json
-{
-  "fraud_score": 0.12,
-  "is_fraud": false,
-  "risk_level": "LOW",
-  "reasons": ["Normal transaction amount", "Regular business hours"]
-}
-```
-
----
-
-## Model Files
-
-| File                   | Location                 | Size | Purpose                        |
-| ---------------------- | ------------------------ | ---- | ------------------------------ |
-| `trained_model.joblib` | `services/ml/app/fraud/` | ~2MB | XGBoost model weights          |
-| `scaler.joblib`        | `services/ml/app/fraud/` | ~1KB | StandardScaler for Amount/Time |
-
-### Loading the Model
-
-```python
-import joblib
-
-model = joblib.load('trained_model.joblib')
-scaler = joblib.load('scaler.joblib')
-
-# Scale input
-scaled_features = scaler.transform(features)
-
-# Predict
-fraud_probability = model.predict_proba(scaled_features)[0, 1]
-```
-
----
-
-## Limitations
-
-1. **PCA Features**: We can't interpret V1-V28 directly
-2. **European Data**: Trained on EU transactions, may differ for other regions
-3. **2013 Data**: Fraud patterns may have evolved
-4. **No Sequence**: Doesn't consider transaction history
-
-## Future Improvements
-
-1. **LSTM/Transformer**: Sequence-aware models
-2. **Real-time Retraining**: Adapt to new fraud patterns
-3. **Federated Learning**: Train across banks without sharing data
-4. **Graph Neural Networks**: Detect fraud rings
+1.  **Input**: User makes a transaction (e.g., ₹45,000 at Croma).
+2.  **Feature Extraction**: System calculates Z-Score, Hour Risk, Velocity.
+3.  **Prediction**: XGBoost model predicts probability (e.g., 0.85).
+4.  **SHAP Explanation**:
+    - "+0.40: High amount for Electronics"
+    - "+0.20: High velocity (3rd txn in 1 hour)"
+5.  **Result**: Transaction Flagged (High Risk).

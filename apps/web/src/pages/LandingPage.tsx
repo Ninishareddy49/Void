@@ -91,14 +91,17 @@ export function LandingPage() {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.2 }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white/[0.03] border border-cyan-500/20 text-cyan-400 text-sm font-medium mb-12 backdrop-blur-sm"
+            className="backdrop-blur-sm"
             style={{
+              display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px',
+              background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(0, 150, 255, 0.2)',
+              color: '#0096FF', fontSize: '14px', fontWeight: 500, marginBottom: '48px',
               clipPath: 'polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%)'
             }}
           >
-            <Zap className="w-4 h-4" />
+            <Zap style={{ width: 16, height: 16 }} />
             <span>Next-Gen FinTech Intelligence Platform</span>
-            <ChevronRight className="w-4 h-4 text-cyan-400/50" />
+            <ChevronRight style={{ width: 16, height: 16, opacity: 0.5 }} />
           </motion.div>
 
           {/* Main Heading */}
@@ -115,58 +118,77 @@ export function LandingPage() {
           </p>
 
           {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-5">
+          <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '20px' }}>
             <Link
               to="/dashboard"
-              className="group flex items-center gap-3 px-10 py-4 bg-gradient-to-r from-cyan-500 to-cyan-600 text-white font-semibold text-lg shadow-xl shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-all duration-300 hover:-translate-y-1"
+              className="group"
               style={{
+                display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 40px',
+                background: 'linear-gradient(90deg, #0096FF 0%, #0077CC 100%)',
+                color: 'white', fontWeight: 600, fontSize: '18px',
+                boxShadow: '0 10px 15px -3px rgba(0, 150, 255, 0.25)',
+                transition: 'all 0.3s ease',
                 clipPath: 'polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px)'
               }}
             >
               Launch Dashboard
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight style={{ width: 20, height: 20 }} />
             </Link>
             <button 
-              className="group flex items-center gap-3 px-10 py-4 bg-white/[0.03] border border-white/[0.06] text-white font-medium hover:bg-white/[0.06] hover:border-cyan-500/20 transition-all duration-300"
+              className="group"
               style={{
+                display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 40px',
+                background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)',
+                color: 'white', fontWeight: 500,
+                transition: 'all 0.3s ease',
                 clipPath: 'polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px)'
               }}
             >
               <div 
-                className="w-8 h-8 bg-cyan-500/10 flex items-center justify-center"
                 style={{
+                  width: 32, height: 32, background: 'rgba(0, 150, 255, 0.1)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
                   clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)'
                 }}
               >
-                <Play className="w-4 h-4 text-cyan-400" fill="currentColor" />
+                <Play style={{ width: 16, height: 16, color: '#0096FF' }} fill="currentColor" />
               </div>
               <span>Watch Demo</span>
             </button>
           </div>
         </motion.div>
 
+
+
         {/* Feature Cards */}
         <motion.div
           initial={{ opacity: 0, y: 50 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5, duration: 0.7 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-32 max-w-6xl w-full"
+          style={{ 
+            display: 'grid', 
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', 
+            gap: '24px', 
+            marginTop: '128px', 
+            maxWidth: '1152px', 
+            width: '100%' 
+          }}
         >
           <FeatureCard
-            icon={<Shield className="w-6 h-6" />}
+            icon={<Shield style={{ width: 24, height: 24 }} />}
             title="Fraud Detection"
             description="ML-powered real-time fraud detection with explainable AI decisions and instant alerts"
             delay={0.6}
           />
           <FeatureCard
-            icon={<TrendingUp className="w-6 h-6" />}
+            icon={<TrendingUp style={{ width: 24, height: 24 }} />}
             title="Smart Analytics"
             description="Behavioral credit scoring and personalized financial insights powered by advanced ML"
             delay={0.7}
             featured
           />
           <FeatureCard
-            icon={<Lock className="w-6 h-6" />}
+            icon={<Lock style={{ width: 24, height: 24 }} />}
             title="Blockchain Audit"
             description="Immutable audit trails for complete financial transparency and regulatory compliance"
             delay={0.8}
@@ -178,12 +200,19 @@ export function LandingPage() {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1 }}
-          className="flex flex-wrap items-center justify-center gap-20 mt-28"
+          style={{ 
+            display: 'flex', 
+            flexWrap: 'wrap', 
+            alignItems: 'center', 
+            justifyContent: 'center', 
+            gap: '80px', 
+            marginTop: '112px' 
+          }}
         >
           <StatItem value="99.9%" label="Fraud Detection" />
-          <div className="w-px h-16 bg-gradient-to-b from-transparent via-white/10 to-transparent hidden md:block" />
+          <div style={{ width: '1px', height: '64px', background: 'linear-gradient(to bottom, transparent, rgba(255,255,255,0.1), transparent)' }} className="hidden md:block" />
           <StatItem value="<50ms" label="Processing Time" />
-          <div className="w-px h-16 bg-gradient-to-b from-transparent via-white/10 to-transparent hidden md:block" />
+          <div style={{ width: '1px', height: '64px', background: 'linear-gradient(to bottom, transparent, rgba(255,255,255,0.1), transparent)' }} className="hidden md:block" />
           <StatItem value="100%" label="Audit Transparency" />
         </motion.div>
       </main>

@@ -35,7 +35,7 @@ export function Layout() {
       <Sidebar />
       
       {/* Main Content - Proper spacing from sidebar */}
-      <div style={{ marginLeft: '280px', minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
+      <div style={{ marginLeft: '240px', minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         {/* Header */}
         <Header />
         

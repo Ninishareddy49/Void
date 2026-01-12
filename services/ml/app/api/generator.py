@@ -1,5 +1,7 @@
 """
-Enhanced Transaction Generator with User Profiles and Behavioral Patterns
+Enhanced Transaction Generator with Indian Market Standards
+Currency: INR (₹), Merchants: Indian, Amounts: Realistic for India
+FIXED: Balanced income vs expenses to prevent massive debt
 """
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -8,121 +10,118 @@ from datetime import datetime, timedelta
 from enum import Enum
 import random
 import uuid
-import math
 
 router = APIRouter()
 
 # ============================================
-# CONFIGURATION
+# INDIAN MARKET CONFIGURATION
 # ============================================
 
 class SpendingProfile(str, Enum):
-    FRUGAL = "frugal"           # Low spending, high savings
-    MODERATE = "moderate"        # Average spending
-    LAVISH = "lavish"           # High spending
-    IRREGULAR = "irregular"      # Unpredictable patterns
+    FRUGAL = "frugal"
+    MODERATE = "moderate"
+    LAVISH = "lavish"
+    IRREGULAR = "irregular"
 
 class IncomeLevel(str, Enum):
-    LOW = "low"                  # $2,000-4,000/month
-    MEDIUM = "medium"            # $4,000-8,000/month
-    HIGH = "high"                # $8,000-15,000/month
-    VERY_HIGH = "very_high"      # $15,000+/month
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    VERY_HIGH = "very_high"
 
-# Category configuration with day-of-week patterns
+# Indian Category configuration - REALISTIC DAILY TRANSACTION AMOUNTS
+# These are per-transaction amounts, not totals
 CATEGORIES = {
     "Food & Dining": {
-        "min": 5, "max": 150,
-        "merchants": ["McDonald's", "Starbucks", "Chipotle", "Pizza Hut", "Subway", 
-                     "Uber Eats", "DoorDash", "Grubhub", "Panera Bread", "Wendy's"],
-        "weight": 0.25,  # 25% of transactions
-        "weekend_boost": 1.3,  # 30% more on weekends
-        "evening_boost": 1.2   # 20% more in evening
+        "min": 50, "max": 800,  # ₹50 to ₹800 per transaction
+        "merchants": ["Swiggy", "Zomato", "Starbucks India", "McDonald's", "Domino's", 
+                     "KFC", "Pizza Hut", "Haldiram's", "Cafe Coffee Day", "Chaayos",
+                     "Burger King", "Subway", "Local Restaurant", "Street Food"],
+        "weight": 0.30,
+        "weekend_boost": 1.2,
+        "evening_boost": 1.1
+    },
+    "Groceries": {
+        "min": 200, "max": 2500,  # ₹200 to ₹2500 per trip
+        "merchants": ["BigBasket", "Blinkit", "Zepto", "JioMart", "DMart", 
+                     "Reliance Fresh", "More Supermarket", "Local Kirana Store"],
+        "weight": 0.15,
+        "weekend_boost": 1.3,
+        "evening_boost": 1.0
     },
     "Shopping": {
-        "min": 10, "max": 500,
-        "merchants": ["Amazon", "Walmart", "Target", "Best Buy", "Nike", "Apple Store", 
-                     "IKEA", "Costco", "Home Depot", "Nordstrom"],
-        "weight": 0.20,
-        "weekend_boost": 1.5,
+        "min": 300, "max": 5000,  # ₹300 to ₹5000 per purchase (lowered from 50k)
+        "merchants": ["Amazon India", "Flipkart", "Myntra", "Ajio", "Nykaa", 
+                     "Croma", "Lifestyle", "Pantaloons", "Decathlon", "Local Shop"],
+        "weight": 0.12,
+        "weekend_boost": 1.4,
         "evening_boost": 1.0
     },
     "Transportation": {
-        "min": 5, "max": 100,
-        "merchants": ["Uber", "Lyft", "Shell", "Chevron", "BP", "Exxon", 
-                     "Metro Transit", "Parking Services"],
+        "min": 30, "max": 500,  # ₹30 to ₹500 per ride/fuel
+        "merchants": ["Uber India", "Ola", "Rapido", "Indian Oil", "HP Petrol", 
+                     "Bharat Petroleum", "Delhi Metro", "Mumbai Local", "Yulu"],
         "weight": 0.15,
-        "weekend_boost": 0.7,  # Less on weekends
-        "evening_boost": 1.3
+        "weekend_boost": 0.8,
+        "evening_boost": 1.2
     },
     "Entertainment": {
-        "min": 10, "max": 200,
-        "merchants": ["Netflix", "Spotify", "Steam", "PlayStation Store", "AMC Theaters", 
-                     "Disney+", "HBO Max", "Twitch", "Apple TV+"],
-        "weight": 0.10,
-        "weekend_boost": 2.0,
-        "evening_boost": 1.5
+        "min": 99, "max": 1000,  # ₹99 to ₹1000
+        "merchants": ["Netflix India", "Amazon Prime", "Disney+ Hotstar", "PVR Cinemas",
+                     "INOX", "BookMyShow", "Spotify India", "YouTube Premium"],
+        "weight": 0.08,
+        "weekend_boost": 1.5,
+        "evening_boost": 1.3
     },
     "Utilities": {
-        "min": 50, "max": 300,
-        "merchants": ["Electric Company", "Water Services", "Gas Company", 
-                     "Internet Provider", "Phone Bill"],
+        "min": 200, "max": 3000,  # ₹200 to ₹3000 per bill
+        "merchants": ["BESCOM", "BSES", "Tata Power", "Jio Fiber", "Airtel", 
+                     "BSNL", "ACT Fibernet", "Mahanagar Gas"],
         "weight": 0.08,
         "weekend_boost": 1.0,
         "evening_boost": 1.0
     },
     "Healthcare": {
-        "min": 20, "max": 500,
-        "merchants": ["CVS Pharmacy", "Walgreens", "Hospital", "Doctor's Office", 
-                     "Dental Care", "Vision Center", "Lab Services"],
+        "min": 100, "max": 2000,  # ₹100 to ₹2000 (routine visits, not major)
+        "merchants": ["Apollo Pharmacy", "MedPlus", "Netmeds", "PharmEasy", "1mg",
+                     "Doctor Consultation", "Lab Test"],
         "weight": 0.05,
-        "weekend_boost": 0.3,
+        "weekend_boost": 0.5,
         "evening_boost": 0.5
     },
-    "Subscriptions": {
-        "min": 5, "max": 50,
-        "merchants": ["Netflix", "Spotify", "YouTube Premium", "Adobe", "Microsoft 365", 
-                     "ChatGPT Plus", "Gym Membership", "News Subscription"],
+    "UPI & Transfers": {
+        "min": 50, "max": 2000,  # ₹50 to ₹2000 small transfers
+        "merchants": ["Google Pay", "PhonePe", "Paytm", "Amazon Pay", "BHIM"],
         "weight": 0.07,
         "weekend_boost": 1.0,
-        "evening_boost": 1.0
-    },
-    "Travel": {
-        "min": 100, "max": 2000,
-        "merchants": ["United Airlines", "Delta", "Marriott", "Hilton", "Airbnb", 
-                     "Expedia", "Booking.com"],
-        "weight": 0.03,
-        "weekend_boost": 1.2,
-        "evening_boost": 0.8
-    },
-    "Education": {
-        "min": 20, "max": 500,
-        "merchants": ["Udemy", "Coursera", "Skillshare", "Books Store", "University"],
-        "weight": 0.04,
-        "weekend_boost": 0.8,
-        "evening_boost": 1.2
-    },
-    "Personal Care": {
-        "min": 15, "max": 150,
-        "merchants": ["Salon", "Spa", "Gym", "Supplement Store", "Beauty Shop"],
-        "weight": 0.03,
-        "weekend_boost": 1.4,
         "evening_boost": 1.1
     }
 }
 
+# Indian Income Ranges (Monthly in ₹)
 INCOME_RANGES = {
-    IncomeLevel.LOW: (2000, 4000),
-    IncomeLevel.MEDIUM: (4000, 8000),
-    IncomeLevel.HIGH: (8000, 15000),
-    IncomeLevel.VERY_HIGH: (15000, 30000)
+    IncomeLevel.LOW: (25000, 40000),
+    IncomeLevel.MEDIUM: (50000, 80000),
+    IncomeLevel.HIGH: (100000, 150000),
+    IncomeLevel.VERY_HIGH: (200000, 400000)
 }
 
 SPENDING_MULTIPLIERS = {
-    SpendingProfile.FRUGAL: 0.4,
-    SpendingProfile.MODERATE: 0.6,
-    SpendingProfile.LAVISH: 0.85,
-    SpendingProfile.IRREGULAR: 0.65
+    SpendingProfile.FRUGAL: 0.35,     # Spend 35% of income
+    SpendingProfile.MODERATE: 0.50,    # Spend 50% of income
+    SpendingProfile.LAVISH: 0.70,      # Spend 70% of income
+    SpendingProfile.IRREGULAR: 0.55
 }
+
+# Indian Subscriptions with realistic prices
+SUBSCRIPTIONS_INR = [
+    ("Netflix India", 199),
+    ("Amazon Prime", 179),
+    ("Disney+ Hotstar", 299),
+    ("Spotify Premium", 119),
+    ("YouTube Premium", 129),
+    ("JioCinema Premium", 89),
+]
 
 # ============================================
 # MODELS
@@ -136,7 +135,7 @@ class UserProfile(BaseModel):
     spending_profile: SpendingProfile = SpendingProfile.MODERATE
     monthly_income: float = 0
     preferred_categories: List[str] = []
-    risk_tolerance: float = 0.5  # 0-1 scale
+    risk_tolerance: float = 0.5
     created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
 
 class Transaction(BaseModel):
@@ -148,8 +147,8 @@ class Transaction(BaseModel):
     merchant: str
     description: Optional[str] = None
     timestamp: str
-    day_of_week: int  # 0=Monday, 6=Sunday
-    hour_of_day: int  # 0-23
+    day_of_week: int
+    hour_of_day: int
     is_fraud: bool
     fraud_score: float
     fraud_reasons: List[str] = []
@@ -158,15 +157,15 @@ class Transaction(BaseModel):
 
 class GeneratorConfig(BaseModel):
     user_id: str
-    days: int = 30  # Generate transactions for X days
+    days: int = 30
     transactions_per_day: int = 5
     fraud_rate: float = 0.03
     include_income: bool = True
     include_subscriptions: bool = True
-    volatility: float = 0.3
+    volatility: float = 0.2
     spending_profile: SpendingProfile = SpendingProfile.MODERATE
     income_level: IncomeLevel = IncomeLevel.MEDIUM
-    stress_scenario: bool = False  # Simulate financial stress
+    stress_scenario: bool = False
 
 class BatchGeneratorConfig(BaseModel):
     user_count: int = 10
@@ -192,25 +191,24 @@ class TransactionGenerator:
     def __init__(self, config: GeneratorConfig):
         self.config = config
         self.user_profile = self._create_user_profile()
+        self.total_spent = 0  # Track spending to stay within budget
         
     def _create_user_profile(self) -> UserProfile:
-        """Create a user profile based on config"""
         income_range = INCOME_RANGES[self.config.income_level]
         monthly_income = random.uniform(*income_range)
         
-        # Select preferred categories based on spending profile
         all_categories = list(CATEGORIES.keys())
         if self.config.spending_profile == SpendingProfile.FRUGAL:
-            preferred = ["Food & Dining", "Utilities", "Transportation"]
+            preferred = ["Food & Dining", "Utilities", "Groceries"]
         elif self.config.spending_profile == SpendingProfile.LAVISH:
-            preferred = ["Shopping", "Entertainment", "Travel", "Personal Care"]
+            preferred = ["Shopping", "Entertainment"]
         else:
-            preferred = random.sample(all_categories, 4)
+            preferred = random.sample(all_categories, 3)
         
         return UserProfile(
             id=self.config.user_id,
             name=f"User_{self.config.user_id[:8]}",
-            email=f"user_{self.config.user_id[:8]}@visnova.io",
+            email=f"user_{self.config.user_id[:8]}@void.io",
             income_level=self.config.income_level,
             spending_profile=self.config.spending_profile,
             monthly_income=round(monthly_income, 2),
@@ -219,15 +217,16 @@ class TransactionGenerator:
         )
     
     def generate(self) -> GeneratorResponse:
-        """Generate all transactions for the user"""
         transactions = []
         
-        # Calculate total spending budget
+        # Calculate budget for the period
         spending_mult = SPENDING_MULTIPLIERS[self.config.spending_profile]
-        monthly_budget = self.user_profile.monthly_income * spending_mult
-        daily_budget = monthly_budget / 30
+        days_ratio = self.config.days / 30
+        total_budget = self.user_profile.monthly_income * spending_mult * days_ratio
+        daily_budget = total_budget / self.config.days
         
-        # Generate for each day
+        self.total_spent = 0
+        
         end_date = datetime.utcnow()
         start_date = end_date - timedelta(days=self.config.days)
         
@@ -238,34 +237,43 @@ class TransactionGenerator:
             # Vary transactions per day
             base_tx_count = self.config.transactions_per_day
             if day_of_week >= 5:  # Weekend
-                tx_count = int(base_tx_count * random.uniform(1.2, 1.8))
+                tx_count = int(base_tx_count * random.uniform(1.0, 1.4))
             else:
-                tx_count = int(base_tx_count * random.uniform(0.7, 1.3))
+                tx_count = int(base_tx_count * random.uniform(0.8, 1.2))
             
-            # Generate daily transactions
+            # Generate daily transactions (respecting budget)
+            daily_spent = 0
             for _ in range(tx_count):
-                tx = self._generate_transaction(current_date, daily_budget)
+                # Stop if we've spent too much for today
+                if daily_spent > daily_budget * 1.5:
+                    break
+                    
+                tx = self._generate_transaction(current_date, daily_budget - daily_spent)
                 if tx:
                     transactions.append(tx)
+                    daily_spent += abs(tx.amount)
+                    self.total_spent += abs(tx.amount)
             
-            # Add income (on specific days of the month)
+            # Add income (on 1st and 15th - typical Indian salary days)
             if self.config.include_income:
-                if current_date.day in [1, 15]:  # Bi-weekly pay
-                    income_tx = self._generate_income(current_date)
+                if current_date.day == 1:
+                    income_tx = self._generate_income(current_date, full_month=True)
                     transactions.append(income_tx)
+                elif current_date.day == 15:
+                    # Some bonus/allowance mid-month
+                    if random.random() > 0.7:
+                        income_tx = self._generate_income(current_date, full_month=False)
+                        transactions.append(income_tx)
             
-            # Add subscriptions (on their typical billing dates)
-            if self.config.include_subscriptions and current_date.day in [1, 5, 10, 15]:
+            # Add subscriptions (beginning of month)
+            if self.config.include_subscriptions and current_date.day <= 5:
                 sub_tx = self._generate_subscription(current_date)
                 if sub_tx:
                     transactions.append(sub_tx)
             
             current_date += timedelta(days=1)
         
-        # Sort by timestamp
         transactions.sort(key=lambda x: x.timestamp, reverse=True)
-        
-        # Calculate stats
         stats = self._calculate_stats(transactions)
         
         return GeneratorResponse(
@@ -274,32 +282,28 @@ class TransactionGenerator:
             user_profile=self.user_profile
         )
     
-    def _generate_transaction(self, date: datetime, daily_budget: float) -> Optional[Transaction]:
-        """Generate a single expense transaction"""
-        # Select category based on weights
+    def _generate_transaction(self, date: datetime, remaining_budget: float) -> Optional[Transaction]:
+        """Generate a single expense transaction respecting budget"""
         category = self._weighted_category_selection(date)
         cat_info = CATEGORIES[category]
         
-        # Determine hour based on category patterns
-        hour = self._generate_hour(cat_info, date.weekday())
+        hour = self._generate_hour(date.weekday())
         timestamp = date.replace(hour=hour, minute=random.randint(0, 59))
         
-        # Calculate amount with day/time modifiers
-        base_amount = random.uniform(cat_info["min"], cat_info["max"])
+        # Generate realistic INR amount within budget
+        max_amount = min(cat_info["max"], remaining_budget * 0.6)  # Don't use more than 60% of remaining
+        if max_amount < cat_info["min"]:
+            return None  # Skip if budget too low
+            
+        base_amount = random.uniform(cat_info["min"], max_amount)
         
-        # Apply weekend/evening boosts
-        if date.weekday() >= 5:
-            base_amount *= cat_info["weekend_boost"]
-        if hour >= 18 or hour <= 6:
-            base_amount *= cat_info["evening_boost"]
+        # Round to realistic Indian amounts
+        if base_amount > 100:
+            base_amount = round(base_amount, -1)  # Round to nearest 10
         
-        # Apply volatility
-        volatility_factor = 1 + random.uniform(-self.config.volatility, self.config.volatility)
+        # Apply small variations
+        volatility_factor = 1 + random.uniform(-0.1, 0.1)
         amount = -abs(base_amount * volatility_factor)
-        
-        # Stress scenario increases spending
-        if self.config.stress_scenario:
-            amount *= random.uniform(1.2, 1.6)
         
         # Determine fraud
         is_fraud = random.random() < self.config.fraud_rate
@@ -326,18 +330,20 @@ class TransactionGenerator:
             fraud_reasons=fraud_reasons
         )
     
-    def _generate_income(self, date: datetime) -> Transaction:
+    def _generate_income(self, date: datetime, full_month: bool = True) -> Transaction:
         """Generate income transaction"""
-        income_types = [
-            ("Salary Deposit", self.user_profile.monthly_income / 2),
-            ("Direct Deposit", self.user_profile.monthly_income / 2),
-        ]
+        if full_month:
+            # Full salary
+            amount = self.user_profile.monthly_income
+            merchant = "Salary Credit - NEFT"
+            description = "Monthly salary credit"
+        else:
+            # Bonus/allowance (10-30% of salary)
+            amount = self.user_profile.monthly_income * random.uniform(0.1, 0.3)
+            merchant = "Bonus/Allowance"
+            description = "Performance bonus"
         
-        income_type, amount = random.choice(income_types)
-        # Add some variance
-        amount *= random.uniform(0.95, 1.05)
-        
-        timestamp = date.replace(hour=9, minute=0)
+        timestamp = date.replace(hour=10, minute=0)
         
         return Transaction(
             id=str(uuid.uuid4()),
@@ -345,32 +351,22 @@ class TransactionGenerator:
             amount=round(amount, 2),
             type="CREDIT",
             category="Income",
-            merchant=income_type,
-            description="Regular income deposit",
+            merchant=merchant,
+            description=description,
             timestamp=timestamp.isoformat(),
             day_of_week=date.weekday(),
-            hour_of_day=9,
+            hour_of_day=10,
             is_fraud=False,
             fraud_score=0.01,
             is_recurring=True
         )
     
     def _generate_subscription(self, date: datetime) -> Optional[Transaction]:
-        """Generate subscription transaction"""
-        subscriptions = [
-            ("Netflix", 15.99),
-            ("Spotify", 10.99),
-            ("ChatGPT Plus", 20.00),
-            ("Gym Membership", 49.99),
-            ("Cloud Storage", 9.99),
-            ("YouTube Premium", 13.99),
-        ]
-        
-        if random.random() > 0.3:  # 30% chance per eligible day
+        if random.random() > 0.4:  # 40% chance
             return None
         
-        name, amount = random.choice(subscriptions)
-        timestamp = date.replace(hour=3, minute=0)  # Early morning billing
+        name, amount = random.choice(SUBSCRIPTIONS_INR)
+        timestamp = date.replace(hour=3, minute=0)
         
         return Transaction(
             id=str(uuid.uuid4()),
@@ -389,90 +385,69 @@ class TransactionGenerator:
         )
     
     def _weighted_category_selection(self, date: datetime) -> str:
-        """Select category based on weights and preferences"""
         weights = []
         categories = list(CATEGORIES.keys())
         
         for cat in categories:
             weight = CATEGORIES[cat]["weight"]
-            
-            # Boost preferred categories
             if cat in self.user_profile.preferred_categories:
-                weight *= 1.5
-            
-            # Weekend adjustments
+                weight *= 1.3
             if date.weekday() >= 5:
                 weight *= CATEGORIES[cat]["weekend_boost"]
-            
             weights.append(weight)
         
-        # Normalize weights
         total = sum(weights)
         weights = [w/total for w in weights]
-        
         return random.choices(categories, weights=weights)[0]
     
-    def _generate_hour(self, cat_info: dict, day_of_week: int) -> int:
-        """Generate realistic hour for transaction"""
-        if day_of_week >= 5:  # Weekend
-            # More spread out, later hours
-            hour_weights = [0.01] * 6 + [0.03] * 4 + [0.08] * 8 + [0.05] * 6
-        else:  # Weekday
-            # Morning, lunch, evening peaks
+    def _generate_hour(self, day_of_week: int) -> int:
+        if day_of_week >= 5:
+            # Weekend - more spread out
+            hour_weights = [0.01] * 7 + [0.04] * 5 + [0.08] * 6 + [0.06] * 6
+        else:
+            # Weekday - morning, lunch, evening peaks
             hour_weights = (
-                [0.01] * 6 +   # 0-5: minimal
-                [0.03] * 2 +   # 6-7: early morning
-                [0.08] * 2 +   # 8-9: morning commute
-                [0.03] * 2 +   # 10-11: mid-morning
+                [0.01] * 7 +   # 0-6: early
+                [0.04] * 2 +   # 7-8: morning
+                [0.06] * 3 +   # 9-11: work
                 [0.10] * 2 +   # 12-13: lunch
-                [0.03] * 4 +   # 14-17: afternoon
-                [0.10] * 3 +   # 18-20: evening peak
-                [0.05] * 3     # 21-23: late evening
+                [0.04] * 4 +   # 14-17: afternoon
+                [0.08] * 3 +   # 18-20: evening
+                [0.04] * 3     # 21-23: night
             )
-        
         return random.choices(range(24), weights=hour_weights)[0]
     
     def _apply_fraud_pattern(self, amount: float, category: str, hour: int) -> tuple:
-        """Apply fraud patterns and return modified amount with reasons"""
         fraud_reasons = []
-        
-        pattern = random.choice(["high_amount", "unusual_time", "rapid_succession", "new_merchant"])
+        pattern = random.choice(["high_amount", "unusual_time", "suspicious"])
         
         if pattern == "high_amount":
-            amount *= random.uniform(5, 15)
+            amount *= random.uniform(3, 8)  # 3-8x normal (not too extreme)
             fraud_reasons.append("Unusually high transaction amount")
         elif pattern == "unusual_time":
             fraud_reasons.append(f"Transaction at unusual hour ({hour}:00)")
-        elif pattern == "rapid_succession":
-            fraud_reasons.append("Multiple transactions in short timeframe")
-        elif pattern == "new_merchant":
-            fraud_reasons.append("First transaction with this merchant")
+        else:
+            fraud_reasons.append("Suspicious merchant pattern")
         
-        # Sometimes add multiple reasons
-        if random.random() > 0.5:
-            fraud_reasons.append("Deviation from normal spending pattern")
+        if random.random() > 0.6:
+            fraud_reasons.append("Deviation from normal spending")
         
         return amount, fraud_reasons
     
     def _calculate_fraud_score(self, is_fraud: bool, amount: float, hour: int, reasons: List[str]) -> float:
-        """Calculate fraud score based on various factors"""
         if is_fraud:
-            base_score = random.uniform(0.65, 0.95)
+            base_score = random.uniform(0.65, 0.90)
         else:
-            base_score = random.uniform(0.01, 0.15)
+            base_score = random.uniform(0.01, 0.12)
         
-        # Adjust based on factors
-        if abs(amount) > 1000:
-            base_score += 0.1
-        if hour < 6 or hour > 22:
+        if abs(amount) > 10000:
             base_score += 0.05
+        if hour < 6 or hour > 22:
+            base_score += 0.03
         
-        base_score += len(reasons) * 0.05
-        
-        return min(base_score, 0.99)
+        return min(base_score + len(reasons) * 0.03, 0.95)
     
     def _calculate_stats(self, transactions: List[Transaction]) -> dict:
-        """Calculate comprehensive statistics"""
         if not transactions:
             return {}
         
@@ -485,28 +460,28 @@ class TransactionGenerator:
         total_income = sum(t.amount for t in income)
         total_subscriptions = abs(sum(t.amount for t in subscriptions))
         
-        # Category breakdown
         category_spending = {}
         for t in expenses:
             if t.category not in category_spending:
                 category_spending[t.category] = 0
             category_spending[t.category] += abs(t.amount)
         
+        net_cashflow = total_income - total_expenses - total_subscriptions
+        
         return {
             "total_transactions": len(transactions),
             "total_expenses": round(total_expenses, 2),
             "total_income": round(total_income, 2),
-            "net_cashflow": round(total_income - total_expenses - total_subscriptions, 2),
+            "net_cashflow": round(net_cashflow, 2),
             "monthly_subscription_burn": round(total_subscriptions, 2),
             "fraud_count": len(fraud),
-            "fraud_rate": round(len(fraud) / len(transactions), 4) if transactions else 0,
             "avg_transaction_size": round(total_expenses / len(expenses), 2) if expenses else 0,
             "category_breakdown": {k: round(v, 2) for k, v in sorted(
                 category_spending.items(), key=lambda x: x[1], reverse=True
             )[:5]},
             "days_covered": self.config.days,
-            "spending_profile": self.config.spending_profile.value,
-            "income_level": self.config.income_level.value
+            "currency": "INR",
+            "savings_rate": round((net_cashflow / total_income) * 100, 1) if total_income > 0 else 0
         }
 
 # ============================================
@@ -515,13 +490,12 @@ class TransactionGenerator:
 
 @router.post("/generate", response_model=GeneratorResponse)
 async def generate_transactions(config: GeneratorConfig):
-    """Generate realistic transactions for a user over a time period"""
+    """Generate realistic Indian transactions for a user"""
     generator = TransactionGenerator(config)
     return generator.generate()
 
 @router.post("/generate-batch", response_model=BatchResponse)
 async def generate_batch(config: BatchGeneratorConfig):
-    """Generate transactions for multiple users"""
     users = []
     total_transactions = 0
     
@@ -547,29 +521,15 @@ async def generate_batch(config: BatchGeneratorConfig):
         stats={
             "users_generated": len(users),
             "total_transactions": total_transactions,
-            "avg_transactions_per_user": total_transactions / len(users) if users else 0
+            "currency": "INR"
         }
     )
 
-@router.post("/generate-user-profile")
-async def generate_user_profile(
-    spending_profile: SpendingProfile = SpendingProfile.MODERATE,
-    income_level: IncomeLevel = IncomeLevel.MEDIUM
-):
-    """Generate a standalone user profile"""
-    config = GeneratorConfig(
-        user_id=str(uuid.uuid4()),
-        spending_profile=spending_profile,
-        income_level=income_level
-    )
-    generator = TransactionGenerator(config)
-    return generator.user_profile
-
 @router.get("/categories")
 async def get_categories():
-    """Get available transaction categories with details"""
     return {
         "categories": list(CATEGORIES.keys()),
+        "currency": "INR",
         "details": {
             k: {
                 "merchants": v["merchants"],
@@ -581,22 +541,22 @@ async def get_categories():
 
 @router.get("/profiles")
 async def get_profile_options():
-    """Get available spending profiles and income levels"""
     return {
         "spending_profiles": [p.value for p in SpendingProfile],
         "income_levels": [l.value for l in IncomeLevel],
+        "currency": "INR",
         "descriptions": {
             "spending_profiles": {
-                "frugal": "Low spending, high savings rate",
-                "moderate": "Balanced spending and saving",
-                "lavish": "High spending on lifestyle",
-                "irregular": "Unpredictable spending patterns"
+                "frugal": "Low spending, saves 65% of income",
+                "moderate": "Balanced, saves 50% of income",
+                "lavish": "High spending, saves 30% of income",
+                "irregular": "Unpredictable patterns"
             },
             "income_levels": {
-                "low": "$2,000 - $4,000/month",
-                "medium": "$4,000 - $8,000/month",
-                "high": "$8,000 - $15,000/month",
-                "very_high": "$15,000+/month"
+                "low": "₹25,000 - ₹40,000/month",
+                "medium": "₹50,000 - ₹80,000/month",
+                "high": "₹1,00,000 - ₹1,50,000/month",
+                "very_high": "₹2,00,000+/month"
             }
         }
     }

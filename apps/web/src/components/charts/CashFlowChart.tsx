@@ -26,7 +26,7 @@ export function CashFlowChart({ data, height = 300 }: CashFlowChartProps) {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   }
 
-  const formatCurrency = (value: number) => `$${value.toLocaleString()}`
+  const formatCurrency = (value: number) => `₹${value.toLocaleString('en-IN')}`
 
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -61,7 +61,7 @@ export function CashFlowChart({ data, height = 300 }: CashFlowChartProps) {
         />
         
         <YAxis
-          tickFormatter={(v) => `$${v >= 1000 ? `${(v/1000).toFixed(0)}k` : v}`}
+          tickFormatter={(v) => `₹${v >= 1000 ? `${(v/1000).toFixed(0)}k` : v}`}
           stroke="transparent"
           tick={{ fill: 'rgba(255,255,255,0.35)', fontSize: 11 }}
           tickLine={false}

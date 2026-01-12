@@ -66,7 +66,7 @@ export function CategoryChart({ data, height = 280 }: CategoryChartProps) {
                     <div className="bg-[#0c0c0c]/95 backdrop-blur-xl border border-white/10 rounded-xl px-4 py-3 shadow-2xl">
                       <p className="text-white font-semibold text-sm">{data.name}</p>
                       <p className="text-white/60 text-sm">
-                        ${data.value.toLocaleString()} ({percentage}%)
+                        ₹{data.value.toLocaleString('en-IN')} ({percentage}%)
                       </p>
                     </div>
                   )
