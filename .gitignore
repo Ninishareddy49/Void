@@ -27,6 +27,10 @@ services/ml/models/*.pkl
 services/ml/models/*.joblib
 !services/ml/models/.gitkeep
 
+# ML Datasets (large files)
+services/ml/data/*.csv
+*.csv
+
 # IDE
 .idea/
 .vscode/
@@ -52,3 +56,4 @@ coverage/
 # Prisma
 apps/api/prisma/*.db
 apps/api/prisma/*.db-journal
+apps/api/generated/

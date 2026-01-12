@@ -65,7 +65,7 @@ export function Sidebar() {
             <Sparkles style={{ width: 24, height: 24, color: 'white' }} />
           </div>
           <div>
-            <h1 style={{ fontSize: '20px', fontWeight: 700, color: colors.textPrimary, letterSpacing: '-0.02em' }}>Visnova</h1>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: colors.textPrimary, letterSpacing: '-0.02em' }}>Void</h1>
             <p style={{ fontSize: '10px', color: colors.textMuted, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.1em' }}>FinTech Platform</p>
           </div>
         </Link>
@@ -171,7 +171,7 @@ export function Sidebar() {
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ fontWeight: 600, color: colors.textPrimary, fontSize: '14px' }}>Demo User</p>
-            <p style={{ fontSize: '12px', color: colors.textMuted }}>user@visnova.io</p>
+            <p style={{ fontSize: '12px', color: colors.textMuted }}>user@void.io</p>
           </div>
           <button style={{ padding: '8px', background: 'transparent', border: 'none', color: colors.textMuted, cursor: 'pointer' }}>
             <LogOut style={{ width: 16, height: 16 }} />

@@ -13,22 +13,22 @@ import {
 
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#030303] overflow-hidden">
+    <div className="min-h-screen bg-[#030303] overflow-hidden" style={{ padding: '0' }}>
       {/* Ambient Background */}
       <div className="fixed inset-0 pointer-events-none">
         <div className="absolute top-[-200px] right-[-200px] w-[900px] h-[900px]">
-          <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,_rgba(0,212,255,0.12)_0%,_transparent_60%)] blur-[120px]" />
+          <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,_rgba(0,150,255,0.12)_0%,_transparent_60%)] blur-[120px]" />
         </div>
         <div className="absolute bottom-[-300px] left-[-200px] w-[800px] h-[800px]">
-          <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,_rgba(0,212,255,0.08)_0%,_transparent_60%)] blur-[100px]" />
+          <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,_rgba(0,150,255,0.08)_0%,_transparent_60%)] blur-[100px]" />
         </div>
         {/* Grid pattern */}
         <div 
           className="absolute inset-0 opacity-[0.02]"
           style={{
             backgroundImage: `
-              linear-gradient(rgba(0, 212, 255, 0.4) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(0, 212, 255, 0.4) 1px, transparent 1px)
+              linear-gradient(rgba(0, 150, 255, 0.4) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(0, 150, 255, 0.4) 1px, transparent 1px)
             `,
             backgroundSize: '80px 80px'
           }}
@@ -36,7 +36,7 @@ export function LandingPage() {
       </div>
 
       {/* Navigation */}
-      <nav className="relative z-20 flex items-center justify-between px-12 py-6">
+      <nav style={{ position: 'relative', zIndex: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '24px 48px' }}>
         <motion.div 
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -51,7 +51,7 @@ export function LandingPage() {
           >
             <Sparkles className="w-6 h-6 text-white" />
           </div>
-          <span className="text-2xl font-bold text-white tracking-tight">Visnova</span>
+          <span className="text-2xl font-bold text-white tracking-tight">Void</span>
         </motion.div>
         
         <motion.div 
@@ -79,7 +79,7 @@ export function LandingPage() {
       </nav>
 
       {/* Hero Section */}
-      <main className="relative z-10 flex flex-col items-center justify-center px-12 pt-20 pb-24">
+      <main style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 48px 96px 48px' }}>
         <motion.div
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}

@@ -6,6 +6,7 @@ import dotenv from 'dotenv'
 import healthRouter from './routes/health'
 import usersRouter from './routes/users'
 import transactionsRouter from './routes/transactions'
+import alertsRouter from './routes/alerts'
 
 dotenv.config()
 
@@ -29,6 +30,7 @@ app.use((req, _res, next) => {
 app.use('/health', healthRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/transactions', transactionsRouter)
+app.use('/api/alerts', alertsRouter)
 
 // 404 Handler
 app.use((_req, res) => {

@@ -1,4 +1,6 @@
 import { Router } from 'express'
+import prisma from '../lib/prisma'
+import { Prisma } from '@prisma/client'
 
 const router = Router()
 
@@ -8,15 +10,34 @@ const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:8000'
 // GET /api/transactions - List transactions
 router.get('/', async (req, res) => {
   try {
-    const { userId, limit = 20, offset = 0 } = req.query
+    const { userId, limit = '20', offset = '0', category, type } = req.query
     
-    // Try to fetch from ML service generated data
-    // For now, return mock data (will be replaced with DB query)
-    const mockTransactions = generateMockTransactions(Number(limit))
+    const where: Prisma.TransactionWhereInput = {}
+    if (userId) where.userId = userId as string
+    if (category) where.category = category as string
+    if (type) where.type = type as any
+    
+    const [transactions, total] = await Promise.all([
+      prisma.transaction.findMany({
+        where,
+        take: Number(limit),
+        skip: Number(offset),
+        orderBy: { timestamp: 'desc' },
+        include: {
+          user: {
+            select: { id: true, name: true, email: true }
+          }
+        }
+      }),
+      prisma.transaction.count({ where })
+    ])
     
     res.json({
-      transactions: mockTransactions,
-      total: mockTransactions.length,
+      transactions: transactions.map(t => ({
+        ...t,
+        amount: Number(t.amount) // Convert Decimal to number
+      })),
+      total,
       limit: Number(limit),
       offset: Number(offset)
     })
@@ -29,53 +50,93 @@ router.get('/', async (req, res) => {
 // GET /api/transactions/stats - Get transaction statistics
 router.get('/stats', async (req, res) => {
   try {
-    const { userId, days = 30 } = req.query
+    const { userId, days = '30' } = req.query
+    const daysNum = Number(days)
+    const startDate = new Date()
+    startDate.setDate(startDate.getDate() - daysNum)
     
-    // Calculate stats (will be from real DB aggregations)
+    const where: Prisma.TransactionWhereInput = {
+      timestamp: { gte: startDate }
+    }
+    if (userId) where.userId = userId as string
+    
+    // Get transactions for the period
+    const transactions = await prisma.transaction.findMany({
+      where,
+      orderBy: { timestamp: 'desc' }
+    })
+    
+    // Calculate stats
+    let totalIncome = 0
+    let totalExpenses = 0
+    const categoryBreakdown: Record<string, number> = {}
+    let fraudCount = 0
+    
+    transactions.forEach(t => {
+      const amount = Number(t.amount)
+      if (t.type === 'CREDIT') {
+        totalIncome += amount
+      } else {
+        totalExpenses += Math.abs(amount)
+        if (!categoryBreakdown[t.category]) categoryBreakdown[t.category] = 0
+        categoryBreakdown[t.category] += Math.abs(amount)
+      }
+      if (t.isFraud) fraudCount++
+    })
+    
+    // Calculate daily spending
+    const dailySpending = await calculateDailySpending(where, daysNum)
+    
+    // Determine risk level
+    let riskLevel = 'LOW'
+    if (fraudCount > 3) riskLevel = 'HIGH'
+    else if (fraudCount > 1) riskLevel = 'MEDIUM'
+    
     const stats = {
-      totalBalance: 24563.00,
-      monthlyIncome: 8420.00,
-      monthlyExpenses: 3847.00,
-      netCashFlow: 4573.00,
-      transactionCount: 142,
-      fraudAlertsCount: 2,
-      riskLevel: 'LOW',
-      
-      // Trend data
-      incomeChange: 8.2,
-      expenseChange: -5.4,
-      
-      // Category breakdown
-      categoryBreakdown: {
-        'Food & Dining': 856.50,
-        'Shopping': 1245.00,
-        'Transportation': 342.00,
-        'Entertainment': 189.99,
-        'Utilities': 412.00,
-        'Subscriptions': 89.97
-      },
-      
-      // Daily spending (for chart)
-      dailySpending: generateDailySpending(Number(days))
+      totalBalance: 24563.00 + totalIncome - totalExpenses, // Base balance
+      monthlyIncome: totalIncome,
+      monthlyExpenses: totalExpenses,
+      netCashFlow: totalIncome - totalExpenses,
+      transactionCount: transactions.length,
+      fraudAlertsCount: fraudCount,
+      riskLevel,
+      categoryBreakdown,
+      dailySpending
     }
     
-    res.json({ stats, userId, days: Number(days) })
+    res.json({ stats, userId, days: daysNum })
   } catch (error) {
+    console.error('Error fetching stats:', error)
     res.status(500).json({ error: 'Failed to fetch stats' })
   }
 })
 
-// POST /api/transactions/generate - Generate transactions via ML service
+// POST /api/transactions/generate - Generate transactions via ML service and save to DB
 router.post('/generate', async (req, res) => {
   try {
     const { userId, days = 30, transactionsPerDay = 5, fraudRate = 0.03 } = req.body
     
-    // Call ML service
+    // Ensure user exists
+    let user = await prisma.user.findFirst({
+      where: userId ? { id: userId } : { email: 'demo@void.io' }
+    })
+    
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email: 'demo@void.io',
+          name: 'Demo User',
+          role: 'USER'
+        }
+      })
+    }
+    
+    // Call ML service to generate transactions
     const response = await fetch(`${ML_SERVICE_URL}/api/generator/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        user_id: userId || crypto.randomUUID(),
+        user_id: user.id,
         days,
         transactions_per_day: transactionsPerDay,
         fraud_rate: fraudRate,
@@ -88,8 +149,32 @@ router.post('/generate', async (req, res) => {
       throw new Error('ML service error')
     }
     
-    const result = await response.json()
-    res.json(result)
+    const result = await response.json() as { transactions: any[]; stats: any; user_profile: any }
+    
+    // Save transactions to database
+    const savedTransactions = await prisma.transaction.createMany({
+      data: result.transactions.map((t: any) => ({
+        userId: user!.id,
+        amount: t.amount,
+        type: t.type,
+        category: t.category,
+        merchant: t.merchant,
+        timestamp: new Date(t.timestamp),
+        isFraud: t.is_fraud || false,
+        fraudScore: t.fraud_score || 0,
+        isGenerated: true,
+        metadata: { day_of_week: t.day_of_week }
+      })),
+      skipDuplicates: true
+    })
+    
+    res.json({
+      transactions: result.transactions,
+      stats: result.stats,
+      user_profile: result.user_profile,
+      savedCount: savedTransactions.count,
+      userId: user.id
+    })
   } catch (error) {
     console.error('Generation error:', error)
     res.status(500).json({ error: 'Failed to generate transactions' })
@@ -101,90 +186,135 @@ router.post('/', async (req, res) => {
   try {
     const { userId, amount, type, category, merchant, description } = req.body
     
-    const newTransaction = {
-      id: crypto.randomUUID(),
-      userId,
-      amount,
-      type,
-      category,
-      merchant,
-      description,
-      timestamp: new Date().toISOString(),
-      isFraud: false,
-      fraudScore: Math.random() * 0.1,
-      isGenerated: false
+    if (!userId || !amount || !type || !category) {
+      return res.status(400).json({ error: 'userId, amount, type, and category are required' })
     }
     
-    res.status(201).json({ transaction: newTransaction })
+    // Score for fraud
+    let fraudScore = 0
+    let isFraud = false
+    
+    try {
+      const fraudResponse = await fetch(`${ML_SERVICE_URL}/api/fraud/score`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: Math.abs(amount),
+          merchant: merchant || 'Unknown',
+          category,
+          type
+        })
+      })
+      
+      if (fraudResponse.ok) {
+        const score = await fraudResponse.json() as { fraud_score: number; is_fraud: boolean }
+        fraudScore = score.fraud_score
+        isFraud = score.is_fraud
+      }
+    } catch {
+      // Fraud scoring failed, continue without it
+    }
+    
+    const transaction = await prisma.transaction.create({
+      data: {
+        userId,
+        amount,
+        type,
+        category,
+        merchant,
+        description,
+        isFraud,
+        fraudScore,
+        isGenerated: false
+      }
+    })
+    
+    // Create fraud alert if needed
+    if (isFraud) {
+      await prisma.alert.create({
+        data: {
+          userId,
+          type: 'FRAUD_DETECTED',
+          title: 'Suspicious Transaction Detected',
+          message: `Transaction of $${Math.abs(amount)} at ${merchant} flagged as potentially fraudulent`,
+          severity: fraudScore > 0.8 ? 'CRITICAL' : fraudScore > 0.6 ? 'HIGH' : 'MEDIUM'
+        }
+      })
+    }
+    
+    res.status(201).json({ 
+      transaction: { ...transaction, amount: Number(transaction.amount) },
+      fraudScore,
+      isFraud
+    })
   } catch (error) {
+    console.error('Error creating transaction:', error)
     res.status(500).json({ error: 'Failed to create transaction' })
   }
 })
 
-// Helper functions
-function generateMockTransactions(count: number) {
-  const categories = ['Food & Dining', 'Shopping', 'Transportation', 'Entertainment', 'Utilities', 'Subscriptions']
-  const merchants: Record<string, string[]> = {
-    'Food & Dining': ['Starbucks', 'Uber Eats', 'Chipotle', 'McDonald\'s'],
-    'Shopping': ['Amazon', 'Target', 'Apple Store', 'Nike'],
-    'Transportation': ['Uber', 'Shell', 'Metro Transit'],
-    'Entertainment': ['Netflix', 'Spotify', 'Steam'],
-    'Utilities': ['Electric Company', 'Internet Provider'],
-    'Subscriptions': ['Netflix', 'Spotify', 'ChatGPT Plus']
-  }
-  
-  const transactions = []
-  const now = new Date()
-  
-  for (let i = 0; i < count; i++) {
-    const category = categories[Math.floor(Math.random() * categories.length)]
-    const merchantList = merchants[category]
-    const isIncome = Math.random() < 0.1
-    
-    const date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000 * Math.random())
-    
-    transactions.push({
-      id: crypto.randomUUID(),
-      userId: '1',
-      amount: isIncome 
-        ? Math.round((2000 + Math.random() * 3000) * 100) / 100
-        : -Math.round((5 + Math.random() * 200) * 100) / 100,
-      type: isIncome ? 'CREDIT' : 'DEBIT',
-      category: isIncome ? 'Income' : category,
-      merchant: isIncome 
-        ? 'Salary Deposit' 
-        : merchantList[Math.floor(Math.random() * merchantList.length)],
-      timestamp: date.toISOString(),
-      isFraud: Math.random() < 0.02,
-      fraudScore: Math.random() * 0.15
+// GET /api/transactions/:id - Get single transaction
+router.get('/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const transaction = await prisma.transaction.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, name: true } } }
     })
+    
+    if (!transaction) {
+      return res.status(404).json({ error: 'Transaction not found' })
+    }
+    
+    res.json({ transaction: { ...transaction, amount: Number(transaction.amount) } })
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch transaction' })
   }
-  
-  return transactions.sort((a, b) => 
-    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-  )
-}
+})
 
-function generateDailySpending(days: number) {
-  const data = []
+// DELETE /api/transactions/:id - Delete transaction
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    await prisma.transaction.delete({ where: { id } })
+    res.json({ success: true })
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete transaction' })
+  }
+})
+
+// Helper function
+async function calculateDailySpending(where: Prisma.TransactionWhereInput, days: number) {
+  const transactions = await prisma.transaction.findMany({
+    where: { ...where, type: { not: 'CREDIT' } },
+    select: { timestamp: true, amount: true }
+  })
+  
+  const dailyMap: Record<string, number> = {}
   const now = new Date()
   
-  for (let i = days - 1; i >= 0; i--) {
+  // Initialize all days
+  for (let i = 0; i < days; i++) {
     const date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000)
-    const dayOfWeek = date.getDay()
-    
-    // More spending on weekends
-    const baseSpending = dayOfWeek === 0 || dayOfWeek === 6 ? 180 : 120
-    const variance = (Math.random() - 0.5) * 80
-    
-    data.push({
-      date: date.toISOString().split('T')[0],
-      amount: Math.round((baseSpending + variance) * 100) / 100,
-      dayOfWeek
-    })
+    const key = date.toISOString().split('T')[0]
+    dailyMap[key] = 0
   }
   
-  return data
+  // Sum up spending
+  transactions.forEach(t => {
+    const key = t.timestamp.toISOString().split('T')[0]
+    if (dailyMap[key] !== undefined) {
+      dailyMap[key] += Math.abs(Number(t.amount))
+    }
+  })
+  
+  return Object.entries(dailyMap)
+    .map(([date, amount]) => ({
+      date,
+      amount: Math.round(amount * 100) / 100,
+      dayOfWeek: new Date(date).getDay()
+    }))
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 }
 
 export default router
