@@ -90,7 +90,7 @@ router.post('/ai-insights', async (req, res) => {
       })
     }
 
-    const model = genAI.getGenerativeModel({ model: 'gemini-pro' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' })
 
     const prompt = `You are a financial advisor AI. Based on this portfolio summary, provide 4 brief, actionable investment insights. Keep each insight to 1-2 sentences. Focus on diversification, risk management, and opportunities.
 

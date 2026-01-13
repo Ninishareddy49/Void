@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
   TrendingUp,
@@ -10,7 +12,10 @@ import {
   HelpCircle,
   Sparkles,
   ChevronRight,
-  LogOut
+  LogOut,
+  MessageCircle,
+  ChevronDown,
+  Plus
 } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
@@ -39,10 +44,38 @@ const bottomItems = [
   { icon: HelpCircle, label: 'Help', path: '/help' },
 ]
 
+interface ChatSession {
+  id: string
+  title: string
+  updatedAt: string
+}
+
 export function Sidebar() {
   const location = useLocation()
   const { colors } = useTheme()
   const { user, logout } = useAuth()
+  
+  const [isAiExpanded, setIsAiExpanded] = useState(true)
+  const [sessions, setSessions] = useState<ChatSession[]>([])
+
+  const fetchSessions = async () => {
+    try {
+      const response = await fetch(`http://localhost:3001/api/chat/sessions?userId=${user?.id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setSessions(data)
+      }
+    } catch (error) {
+      console.error('Failed to fetch chat sessions:', error)
+    }
+  }
+
+  useEffect(() => {
+    if (user?.id) {
+      fetchSessions()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
   return (
     <aside style={{
@@ -69,6 +102,87 @@ export function Sidebar() {
 
       {/* Navigation - Compact */}
       <nav style={{ flex: 1, padding: '12px 12px', overflowY: 'auto' }}>
+        
+        {/* Void AI Section with Dropdown */}
+        <div style={{ marginBottom: '16px' }}>
+          <h3 style={{ padding: '0 8px', marginBottom: '8px', fontSize: '10px', fontWeight: 600, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+            Assistant
+          </h3>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <button
+              onClick={() => setIsAiExpanded(!isAiExpanded)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '10px',
+                padding: '8px 10px', width: '100%',
+                background: location.pathname.includes('/ai-chat') ? colors.accentGlow : 'transparent',
+                border: 'none', borderRadius: 6,
+                color: location.pathname.includes('/ai-chat') ? colors.accent : colors.textSecondary,
+                cursor: 'pointer',
+                textAlign: 'left'
+              }}
+            >
+              <MessageCircle style={{ width: 18, height: 18 }} />
+              <span style={{ flex: 1, fontWeight: 600, fontSize: '13px' }}>Void AI</span>
+              <ChevronDown 
+                style={{ 
+                  width: 14, height: 14, 
+                  transform: isAiExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                  transition: 'transform 0.2s'
+                }} 
+              />
+            </button>
+
+            <AnimatePresence>
+              {isAiExpanded && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  style={{ overflow: 'hidden', paddingLeft: 12 }}
+                >
+                  <Link
+                    to="/dashboard/ai-chat"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      padding: '8px 10px',
+                      textDecoration: 'none',
+                      color: colors.accent,
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      marginBottom: 4
+                    }}
+                  >
+                    <Plus size={14} />
+                    New Chat
+                  </Link>
+
+                  {sessions.slice(0, 5).map(session => (
+                    <Link
+                      key={session.id}
+                      to={`/dashboard/ai-chat?sessionId=${session.id}`}
+                      style={{
+                        display: 'block',
+                        padding: '6px 10px',
+                        textDecoration: 'none',
+                        color: location.search.includes(session.id) ? colors.textPrimary : colors.textMuted,
+                        fontSize: '12px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        borderRadius: 4,
+                        background: location.search.includes(session.id) ? colors.bgElevated : 'transparent'
+                      }}
+                    >
+                      {session.title}
+                    </Link>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
         {navigationItems.map((group, groupIdx) => (
           <div key={group.section} style={{ marginBottom: groupIdx < navigationItems.length - 1 ? '16px' : 0 }}>
             <h3 style={{ padding: '0 8px', marginBottom: '8px', fontSize: '10px', fontWeight: 600, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
@@ -78,29 +192,21 @@ export function Sidebar() {
               {group.items.map((item) => {
                 const isActive = location.pathname === item.path
                 const Icon = item.icon
-                const hasBadge = !!item.badge
                 
                 return (
                   <Link
                     key={item.path}
-                    to={hasBadge ? '#' : item.path}
+                    to={item.path}
                     style={{
                       display: 'flex', alignItems: 'center', gap: '10px',
                       padding: '8px 10px', textDecoration: 'none', borderRadius: 6,
                       background: isActive ? colors.accentGlow : 'transparent',
                       color: isActive ? colors.accent : colors.textSecondary,
-                      opacity: hasBadge ? 0.5 : 1,
-                      cursor: hasBadge ? 'not-allowed' : 'pointer',
                       transition: 'background 0.15s',
                     }}
                   >
                     <Icon style={{ width: 18, height: 18, flexShrink: 0 }} />
                     <span style={{ flex: 1, fontWeight: 500, fontSize: '13px' }}>{item.label}</span>
-                    {hasBadge && (
-                      <span style={{ padding: '2px 6px', fontSize: '9px', fontWeight: 600, background: colors.glassOverlay, color: colors.textMuted, borderRadius: 4 }}>
-                        {item.badge}
-                      </span>
-                    )}
                     {isActive && <ChevronRight style={{ width: 14, height: 14, color: colors.accent }} />}
                   </Link>
                 )

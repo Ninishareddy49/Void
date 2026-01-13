@@ -100,15 +100,15 @@ const SYMBOL_MAP: Record<string, string> = {
   'GOLD': 'GOLD', // Barrick Gold (USD) - consistent with user's "Gold is right" comment, or maybe they mean GOLD.NS? Leaving as is if working.
 }
 
-// Fetch stock history from API
-const fetchStockHistory = async (symbol: string, range: string) => {
+// Fetch stock history from API with optional abort signal
+const fetchStockHistory = async (symbol: string, range: string, signal?: AbortSignal) => {
   // 1. Check explicit map
   // 2. Try original
   // 3. Try suffixes based on type detection
   
   const mappedSymbol = SYMBOL_MAP[symbol] || SYMBOL_MAP[symbol.toUpperCase()]
   
-  const variants = []
+  const variants: string[] = []
   if (mappedSymbol) variants.push(mappedSymbol)
   
   variants.push(symbol)
@@ -126,7 +126,7 @@ const fetchStockHistory = async (symbol: string, range: string) => {
   
   for (const sym of symbolsToTry) {
      try {
-       const response = await fetch(`http://localhost:3001/api/stocks/history?symbol=${sym}&range=${range}`)
+       const response = await fetch(`http://localhost:3001/api/stocks/history?symbol=${sym}&range=${range}`, { signal })
        if (!response.ok) continue
        
        const data = await response.json()
@@ -136,7 +136,7 @@ const fetchStockHistory = async (symbol: string, range: string) => {
          // Convert USD to INR if needed (approx rate 86.5)
          const rate = data.currency === 'USD' ? 86.5 : 1
          
-         return data.history.map((item: any) => {
+         return data.history.map((item: { date: string; price: number }) => {
            const date = new Date(item.date)
            return {
              date: range === '1D' ? date.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })
@@ -148,6 +148,11 @@ const fetchStockHistory = async (symbol: string, range: string) => {
          })
        }
      } catch (err) {
+       // If aborted, stop trying variants
+       if (err instanceof Error && err.name === 'AbortError') {
+         console.log('Fetch aborted for', symbol)
+         return []
+       }
        continue
      }
   }
@@ -223,33 +228,45 @@ export default function Investments() {
     } finally {
       setLoading(false)
     }
-  }, [user?.id, chartStock, timeline])
+  }, [user?.id])
 
   useEffect(() => { fetchData() }, [fetchData])
 
+  // Fetch stock history when chartStock or timeline changes
+  useEffect(() => {
+    if (!chartStock) return
+    
+    const controller = new AbortController()
+    setStockHistory([]) // Clear previous data immediately
+    
+    console.log('Fetching history for:', chartStock, timeline)
+    
+    fetchStockHistory(chartStock, timeline, controller.signal).then(data => {
+      // Only set if not aborted (data will be empty array if aborted)
+      if (data.length > 0) {
+        setStockHistory(data)
+      }
+    })
+    
+    return () => {
+      controller.abort() // Cancel pending request on cleanup
+    }
+  }, [chartStock, timeline])
+
   const handleStockChange = (symbol: string) => {
     setChartStock(symbol)
-    setStockHistory([]) // Clear previous data immediately to prevent lag/confusion
     setDropdownOpen(false)
-    // Fetch new stock data
-    fetchStockHistory(symbol, timeline).then(data => setStockHistory(data))
     clearPrediction()
   }
 
   const handleWatchStockChange = (stock: WatchStock) => {
     setChartStock(stock.symbol)
-    setStockHistory([]) // Clear previous data immediately to prevent lag/confusion
     setDropdownOpen(false)
-    // Fetch new stock data
-    fetchStockHistory(stock.symbol, timeline).then(data => setStockHistory(data))
     clearPrediction()
   }
 
   const handleTimelineChange = (key: string) => {
     setTimeline(key)
-    if (chartStock) {
-      fetchStockHistory(chartStock, key).then(data => setStockHistory(data))
-    }
   }
 
   const handleAddStock = (stock: WatchStock) => {

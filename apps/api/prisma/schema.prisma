@@ -31,8 +31,42 @@ model User {
   portfolios    Portfolio[]
   alerts        Alert[]
   auditLogs     AuditLog[]
+  chatSessions  ChatSession[]
 
   @@map("users")
+}
+
+// ============================================
+// AI CHAT SESSIONS
+// ============================================
+
+model ChatSession {
+  id          String    @id @default(uuid())
+  userId      String
+  title       String    @default("New Chat")
+  messages    Json      // Array of {role, content, timestamp, widgets}
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([updatedAt])
+  @@map("chat_sessions")
+}
+
+// ============================================
+// SYSTEM SETTINGS
+// ============================================
+
+model SystemSettings {
+  key         String    @id
+  value       String    // JSON string or simple text
+  description String?
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("system_settings")
 }
 
 enum Role {
