@@ -56,4 +56,70 @@ router.get('/', async (req, res) => {
   }
 })
 
+// POST /api/subscriptions - Create a new subscription
+router.post('/', async (req, res) => {
+  try {
+    const { userId, name, amount, frequency, category, nextBillingDate } = req.body
+    
+    // Basic validation
+    if (!userId || !name || !amount) {
+      return res.status(400).json({ error: 'Missing required fields' })
+    }
+
+    const sub = await prisma.subscription.create({
+      data: {
+        userId,
+        name,
+        amount: Number(amount),
+        frequency,
+        category,
+        nextBillingDate: new Date(nextBillingDate),
+        isActive: true
+      }
+    })
+
+    res.json(sub)
+  } catch (error) {
+    console.error('Failed to create subscription:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
+// PUT /api/subscriptions/:id - Update a subscription
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const { name, amount, frequency, category, nextBillingDate, isActive } = req.body
+
+    const sub = await prisma.subscription.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(amount && { amount: Number(amount) }),
+        ...(frequency && { frequency }),
+        ...(category && { category }),
+        ...(nextBillingDate && { nextBillingDate: new Date(nextBillingDate) }),
+        ...(isActive !== undefined && { isActive })
+      }
+    })
+
+    res.json(sub)
+  } catch (error) {
+    console.error('Failed to update subscription:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
+// DELETE /api/subscriptions/:id - Delete a subscription
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    await prisma.subscription.delete({ where: { id } })
+    res.json({ success: true })
+  } catch (error) {
+    console.error('Failed to delete subscription:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 export default router

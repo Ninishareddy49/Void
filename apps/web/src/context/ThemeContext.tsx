@@ -90,6 +90,8 @@ interface ThemeContextType {
   colors: ThemeColors
   toggleTheme: () => void
   setTheme: (theme: Theme) => void
+  accentColor: string
+  setAccentColor: (color: string) => void
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
@@ -103,12 +105,36 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return 'dark'
   })
 
-  const colors = theme === 'dark' ? darkTheme : lightTheme
+  /* DYNAMIC ACCENT SUPPORT */
+  const [accentColor, setAccentColorState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('visnova-accent') || '#0096FF'
+    }
+    return '#0096FF'
+  })
+
+  useEffect(() => {
+    localStorage.setItem('visnova-accent', accentColor)
+  }, [accentColor])
+
+  const setAccentColor = (color: string) => setAccentColorState(color)
+
+  // Merge base theme with dynamic accent
+  const baseColors = theme === 'dark' ? darkTheme : lightTheme
+  
+  // Create derived colors object
+  const colors = {
+    ...baseColors,
+    accent: accentColor,
+    accentLight: accentColor, // Robust for now
+    accentGlow: `${accentColor}25` // Simply appending hex opacity
+  }
 
   useEffect(() => {
     localStorage.setItem('visnova-theme', theme)
     document.documentElement.setAttribute('data-theme', theme)
-  }, [theme])
+    document.documentElement.style.setProperty('--accent-color', accentColor)
+  }, [theme, accentColor])
 
   const toggleTheme = () => {
     setThemeState(prev => prev === 'dark' ? 'light' : 'dark')
@@ -119,7 +145,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ThemeContext.Provider value={{ theme, colors, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, colors, toggleTheme, setTheme, accentColor, setAccentColor }}>
       {children}
     </ThemeContext.Provider>
   )

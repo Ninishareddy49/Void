@@ -40,7 +40,7 @@ const navigationItems = [
 ]
 
 const bottomItems = [
-  { icon: Settings, label: 'Settings', path: '/settings' },
+  { icon: Settings, label: 'Settings', path: '/dashboard/settings' },
   { icon: HelpCircle, label: 'Help', path: '/help' },
 ]
 

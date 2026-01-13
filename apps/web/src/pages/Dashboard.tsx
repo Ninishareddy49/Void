@@ -320,7 +320,7 @@ export function Dashboard() {
           <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric' })}
             stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
           <YAxis tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={50} />
-          <Tooltip formatter={(v: number) => [formatINRFull(v), 'Spent']}
+          <Tooltip formatter={(v: number | undefined) => [formatINRFull(v || 0), 'Spent']}
             contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }}
             labelFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} />
           <Bar dataKey="amount" radius={[4, 4, 0, 0]}>
@@ -336,7 +336,7 @@ export function Dashboard() {
           <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric' })}
             stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
           <YAxis tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={50} />
-          <Tooltip formatter={(v: number) => [formatINRFull(v), 'Spent']}
+          <Tooltip formatter={(v: number | undefined) => [formatINRFull(v || 0), 'Spent']}
             contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }} />
           <Line type="monotone" dataKey="amount" stroke="#f43f5e" strokeWidth={2} dot={{ fill: '#f43f5e', r: 4 }} />
         </RechartsLineChart>
@@ -353,7 +353,7 @@ export function Dashboard() {
           <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric' })}
             stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
           <YAxis tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={50} />
-          <Tooltip formatter={(v: number) => [formatINRFull(v), 'Spent']}
+          <Tooltip formatter={(v: number | undefined) => [formatINRFull(v || 0), 'Spent']}
             contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }} />
           <Area type="monotone" dataKey="amount" stroke="#f43f5e" strokeWidth={2} fill="url(#spendGrad)" />
         </AreaChart>
@@ -440,8 +440,7 @@ export function Dashboard() {
           <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '20px' }}>
             {/* Circular Balance + Health Score */}
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-              style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: '24px',
-                display: 'flex', flexDirection: 'column', alignItems: 'center', ...chamferMd }}>
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               
               {/* Health Score Badge */}
               <div style={{ 
@@ -554,7 +553,7 @@ export function Dashboard() {
                   <YAxis yAxisId="left" tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={55} />
                   <YAxis yAxisId="right" orientation="right" tickFormatter={formatINR} stroke="transparent" tick={{ fill: '#f43f5e', fontSize: 10 }} tickLine={false} width={50} />
                   <Tooltip 
-                    formatter={(v: number, name: string) => [formatINRFull(v), name === 'balance' ? 'Balance' : 'Expenses']}
+                    formatter={(v: number | undefined, name: any) => [formatINRFull(v || 0), name === 'balance' ? 'Balance' : 'Expenses']}
                     contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }}
                     labelFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} />
                   <ReferenceLine yAxisId="left" y={0} stroke="#f43f5e" strokeDasharray="5 5" />
@@ -612,7 +611,7 @@ export function Dashboard() {
                         <Cell key={idx} fill={entry.fill} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(v: number) => formatINRFull(v)}
+                    <Tooltip formatter={(v: number | undefined) => formatINRFull(v || 0)}
                       contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px', fontSize: '12px' }} />
                   </PieChart>
                 </ResponsiveContainer>

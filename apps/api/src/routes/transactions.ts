@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import prisma from '../lib/prisma'
 import { Prisma } from '@prisma/client'
+import { emailService } from '../services/emailService'
+import { fraudService } from '../services/fraudService'
 
 const router = Router()
 
@@ -209,30 +211,17 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'userId, amount, type, and category are required' })
     }
     
-    // Score for fraud
-    let fraudScore = 0
-    let isFraud = false
-    
-    try {
-      const fraudResponse = await fetch(`${ML_SERVICE_URL}/api/fraud/score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount: Math.abs(amount),
-          merchant: merchant || 'Unknown',
-          category,
-          type
-        })
-      })
-      
-      if (fraudResponse.ok) {
-        const score = await fraudResponse.json() as { fraud_score: number; is_fraud: boolean }
-        fraudScore = score.fraud_score
-        isFraud = score.is_fraud
-      }
-    } catch {
-      // Fraud scoring failed, continue without it
-    }
+    // Score for fraud using unified logic
+    const fraudCheck = await fraudService.checkFraud(
+      userId,
+      Math.abs(amount),
+      merchant,
+      category,
+      type
+    )
+
+    const isFraud = fraudCheck.isFraud
+    const fraudScore = fraudCheck.score
     
     const transaction = await prisma.transaction.create({
       data: {
@@ -244,25 +233,37 @@ router.post('/', async (req, res) => {
         description,
         isFraud,
         fraudScore,
+        fraudReason: fraudCheck.reasons.join(', '), // Save reasons
+        riskLevel: fraudCheck.riskLevel,
         isGenerated: false
       }
     })
     
     // Create fraud alert if needed
     if (isFraud) {
-      let severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' = 'MEDIUM'
-      if (fraudScore > 0.8) severity = 'CRITICAL'
-      else if (fraudScore > 0.6) severity = 'HIGH'
+      const severity = fraudCheck.riskLevel === 'CRITICAL' ? 'CRITICAL' : (fraudCheck.riskLevel === 'HIGH' ? 'HIGH' : 'MEDIUM')
 
       await prisma.alert.create({
         data: {
           userId,
           type: 'FRAUD_DETECTED',
           title: 'Suspicious Transaction Detected',
-          message: `Transaction of ₹${Math.abs(amount)} at ${merchant} flagged as potentially fraudulent`,
+          message: `Transaction of ₹${Math.abs(amount)} at ${merchant} flagged as potentially fraudulent.\nReasons: ${fraudCheck.reasons.join(', ')}`,
           severity
         }
       })
+
+      // Send Email Alert
+      const user = await prisma.user.findUnique({ where: { id: userId } })
+      if (user?.email) {
+        await emailService.sendFraudAlert(user.email, { 
+          amount, 
+          merchant, 
+          category, 
+          type,
+          reasons: fraudCheck.reasons 
+        })
+      }
     }
     
     res.status(201).json({ 

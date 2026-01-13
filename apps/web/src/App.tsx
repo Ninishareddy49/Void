@@ -16,6 +16,7 @@ import Investments from './pages/Investments'
 import Subscriptions from './pages/Subscriptions'
 import Analytics from './pages/Analytics'
 import AIChat from './pages/AIChat'
+import Settings from './pages/Settings'
 import { Loader2 } from 'lucide-react'
 
 // Protected Route Component
@@ -73,7 +74,9 @@ function App() {
                 <Route path="investments" element={<Investments />} />
                 <Route path="subscriptions" element={<Subscriptions />} />
                 <Route path="analytics" element={<Analytics />} />
+                <Route path="analytics" element={<Analytics />} />
                 <Route path="ai-chat" element={<AIChat />} />
+                <Route path="settings" element={<Settings />} />
               </Route>
             </Route>
 

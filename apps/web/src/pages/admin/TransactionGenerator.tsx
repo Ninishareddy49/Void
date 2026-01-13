@@ -20,7 +20,20 @@ export function TransactionGenerator() {
   
   const [isLoading, setIsLoading] = useState(false)
   const [status, setStatus] = useState<{ type: 'success' | 'error', message: string } | null>(null)
+  
+  // New States
+  const [mode, setMode] = useState<'bulk' | 'single'>('bulk')
+  
+  // Single Transaction Form State
+  const [singleTx, setSingleTx] = useState({
+    userId: user?.id || '',
+    amount: 50000,
+    merchant: 'Suspicious Vendor Inc.',
+    category: 'Electronics',
+    type: 'DEBIT'
+  })
 
+  // Handlers
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
@@ -32,12 +45,42 @@ export function TransactionGenerator() {
         days: Number(formData.days),
         transactions_per_day: Number(formData.transactionsPerDay),
         fraud_rate: Number(formData.fraudRate),
-        // spending_profile: formData.spendingProfile, // Add these if backend supports it
-        // income_level: formData.incomeLevel
       })
       setStatus({ type: 'success', message: 'Transactions generated successfully!' })
     } catch (err) {
       setStatus({ type: 'error', message: err instanceof Error ? err.message : 'Failed to generate' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleSingleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setStatus(null)
+
+    try {
+      const res = await api.createTransaction({
+        user_id: singleTx.userId, // Matches Backend field expected? Usually camelCase in JS client, backend maps it? 
+        // Checking backend route: 'userId' (camelCase) is expected in body
+        userId: singleTx.userId, 
+        amount: Number(singleTx.amount),
+        merchant: singleTx.merchant,
+        category: singleTx.category,
+        type: singleTx.type as 'DEBIT' | 'CREDIT',
+        // Backend expects 'description'
+        description: 'Admin Test Transaction'
+      })
+      
+      // Backend returns { transaction, fraudScore, isFraud }
+      if (res.isFraud) {
+        setStatus({ type: 'success', message: 'Fraud Detected! Email Alert Sent. 🚨' })
+      } else {
+        setStatus({ type: 'error', message: 'Transaction created, but NOT flagged as fraud.' })
+      }
+    } catch (err) {
+      console.error(err)
+      setStatus({ type: 'error', message: 'Failed to inject transaction' })
     } finally {
       setIsLoading(false)
     }
@@ -55,10 +98,43 @@ export function TransactionGenerator() {
           <Zap style={{ color: '#f43f5e' }} />
           Transaction Generator
         </h1>
-        <p style={{ color: colors.textSecondary }}>Simulate user activity and generate financial data for testing.</p>
+        <p style={{ color: colors.textSecondary }}>Simulate user activity and test fraud detection systems.</p>
+      </div>
+
+       {/* Tabs */}
+       <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
+        <button
+          onClick={() => setMode('bulk')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '12px',
+            background: mode === 'bulk' ? colors.accent : colors.bgElevated,
+            color: mode === 'bulk' ? '#fff' : colors.textSecondary,
+            border: 'none',
+            cursor: 'pointer',
+            fontWeight: 600
+          }}
+        >
+          Bulk Generator
+        </button>
+        <button
+           onClick={() => setMode('single')}
+           style={{
+            padding: '10px 20px',
+            borderRadius: '12px',
+            background: mode === 'single' ? '#f43f5e' : colors.bgElevated,
+            color: mode === 'single' ? '#fff' : colors.textSecondary,
+            border: 'none',
+            cursor: 'pointer',
+            fontWeight: 600
+          }}
+        >
+          Single Fraud Test
+        </button>
       </div>
 
       <motion.div
+        key={mode}
         initial={{ opacity: 0, k: 20 }}
         animate={{ opacity: 1, y: 0 }}
         style={{
@@ -68,7 +144,8 @@ export function TransactionGenerator() {
           padding: '32px',
         }}
       >
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        {mode === 'bulk' ? (
+             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* User ID */}
           <div>
@@ -244,8 +321,95 @@ export function TransactionGenerator() {
               </>
             )}
           </button>
-
         </form>
+        ) : (
+          <form onSubmit={handleSingleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+             <div style={{ padding: '16px', background: 'rgba(244, 63, 94, 0.1)', border: '1px solid #f43f5e', borderRadius: '12px', color: '#f43f5e', fontSize: '14px' }}>
+              <strong>Caution:</strong> This will instantly inject a transaction and trigger fraud detection logic.
+            </div>
+
+             {/* User ID */}
+             <div>
+              <label style={{ display: 'block', marginBottom: '8px', color: colors.textSecondary, fontSize: '14px', fontWeight: 500 }}>Target User ID</label>
+              <input
+                value={singleTx.userId}
+                onChange={(e) => setSingleTx({...singleTx, userId: e.target.value})}
+                style={{ width: '100%', padding: '12px', background: colors.bgSecondary, border: `1px solid ${colors.border}`, borderRadius: '12px', color: colors.textPrimary, outline: 'none' }}
+              />
+            </div>
+
+             {/* Amount */}
+             <div>
+              <label style={{ display: 'block', marginBottom: '8px', color: colors.textSecondary, fontSize: '14px', fontWeight: 500 }}>Amount (₹)</label>
+              <input
+                type="number"
+                value={singleTx.amount}
+                onChange={(e) => setSingleTx({...singleTx, amount: Number(e.target.value)})}
+                style={{ width: '100%', padding: '12px', background: colors.bgSecondary, border: `1px solid ${colors.border}`, borderRadius: '12px', color: colors.textPrimary, outline: 'none' }}
+              />
+            </div>
+
+            {/* Merchant */}
+             <div>
+              <label style={{ display: 'block', marginBottom: '8px', color: colors.textSecondary, fontSize: '14px', fontWeight: 500 }}>Merchant Name</label>
+              <input
+                value={singleTx.merchant}
+                onChange={(e) => setSingleTx({...singleTx, merchant: e.target.value})}
+                style={{ width: '100%', padding: '12px', background: colors.bgSecondary, border: `1px solid ${colors.border}`, borderRadius: '12px', color: colors.textPrimary, outline: 'none' }}
+              />
+            </div>
+
+             {/* Status Message */}
+             {mode === 'single' && status && (
+              <div style={{
+                padding: '16px',
+                borderRadius: '12px',
+                background: status.type === 'success' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(244, 63, 94, 0.1)',
+                border: `1px solid ${status.type === 'success' ? '#10b981' : '#f43f5e'}`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                color: status.type === 'success' ? '#10b981' : '#f43f5e'
+              }}>
+                {status.type === 'success' ? <CheckCircle size={20} /> : <AlertTriangle size={20} />}
+                <span>{status.message}</span>
+              </div>
+            )}
+
+            <button
+               type="submit"
+               disabled={isLoading}
+               style={{
+                 marginTop: '16px',
+                 padding: '16px',
+                 background: isLoading ? colors.textMuted : 'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)',
+                 color: 'white',
+                 border: 'none',
+                 borderRadius: '12px',
+                 fontSize: '16px',
+                 fontWeight: 600,
+                 cursor: isLoading ? 'wait' : 'pointer',
+                 display: 'flex',
+                 justifyContent: 'center',
+                 alignItems: 'center',
+                 gap: '10px',
+                 boxShadow: '0 4px 12px rgba(244, 63, 94, 0.3)'
+               }}
+             >
+               {isLoading ? (
+                 <>
+                   <RefreshCw className="animate-spin" size={20} />
+                   Injecting...
+                 </>
+               ) : (
+                 <>
+                   Inject Fraud Transaction
+                   <Zap size={20} />
+                 </>
+               )}
+             </button>
+          </form>
+        )}
       </motion.div>
     </div>
   )

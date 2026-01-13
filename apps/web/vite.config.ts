@@ -15,5 +15,14 @@ export default defineConfig({
   server: {
     port: 3000,
   },
+  optimizeDeps: {
+    include: ['react-simple-maps', 'd3-scale', 'd3-geo']
+  },
+  build: {
+    commonjsOptions: {
+      include: [/react-simple-maps/, /d3-scale/]
+    }
+  }
 })
 
+// touch to force restart

@@ -9,7 +9,7 @@ from datetime import datetime
 
 from ..fraud import fraud_detector, feature_extractor
 
-router = APIRouter(prefix="/api/fraud", tags=["Fraud Detection"])
+router = APIRouter(tags=["Fraud Detection"])
 
 
 class TransactionInput(BaseModel):

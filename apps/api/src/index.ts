@@ -2,6 +2,7 @@ import dotenv from 'dotenv'
 import path from 'path'
 dotenv.config({ path: path.resolve(__dirname, '../.env') })
 import express from 'express'
+// Force restart
 import cors from 'cors'
 
 // Routes
@@ -16,6 +17,7 @@ import stocksRouter from './routes/stocks'
 import subscriptionsRouter from './routes/subscriptions'
 import analyticsRouter from './routes/analytics'
 import chatRouter from './routes/chat'
+import fraudRouter from './routes/fraud'
 
 // Routes
 
@@ -53,6 +55,7 @@ app.use('/api/stocks', stocksRouter)
 app.use('/api/subscriptions', subscriptionsRouter)
 app.use('/api/analytics', analyticsRouter)
 app.use('/api/chat', chatRouter)
+app.use('/api/fraud', fraudRouter)
 
 // 404 Handler
 app.use((_req, res) => {

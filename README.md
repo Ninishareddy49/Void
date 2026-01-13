@@ -1,92 +1,127 @@
-# Visnova 2.0 - FinTech Intelligence Platform
+# 🌌 Visnova 2.0
 
-> A modular FinTech Intelligence Sandbox demonstrating realistic financial systems with ML-powered insights, blockchain audit trails, and world-class UI.
+> **The Next-Generation AI-Powered Financial Operating System**
 
-## 🏗️ Architecture
+Visnova 2.0 is a futuristic, high-performance financial dashboard designed to merge personal finance management with enterprise-grade security and AI insights. It features a unified "Glassmorphic" aesthetic, real-time data visualization, and a hybrid AI/Rule-based security engine.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Frontend (React + Vite)                       │
-│              User Dashboard  │  Admin Dashboard                  │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                   Backend API (Express + TypeScript)             │
-│                        PostgreSQL Database                       │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                   ML Service (Python + FastAPI)                  │
-│    Transaction Generator  │  Fraud Detection  │  Credit Scoring  │
-└─────────────────────────────────────────────────────────────────┘
-```
+---
 
-## 🚀 Quick Start
+## 🚀 Key Features
+
+### 1. 🛡️ Security Command Center (Fraud Monitor)
+
+A military-grade interface for monitoring and neutralizing financial threats in real-time.
+
+- **Global Threat Map**: Live interactive world map visualizing transaction origins and threat levels (Red/Orange/Green) using `react-simple-maps`.
+- **Hybrid Defense Engine**: Combines a Python **Random Forest ML Model** with a custom **Rule Engine**.
+- **Smart Strategy Panel**:
+  - **Velocity Breaker**: Auto-blocks rapid-fire transactions (>5 in 1 hour).
+  - **New Merchant Guard**: Flags first-time interactions.
+  - **High Value Shield**: scrutinizes heavy transactions.
+- **Live Incident Feed**: Real-time log of all network activity with "Review" capabilities.
+
+### 2. 🧾 Smart Subscriptions Manager
+
+Complete control over recurring expenses with automated projections.
+
+- **CRUD Operations**: Add, Edit, Pause, or Delete subscriptions instantly.
+- **Smart Analytics**: Auto-calculates **Monthly** vs **Yearly** spend based on billing frequency.
+- **Category Visualization**: Interactive Pie Chart using `recharts` to track spending habits (Entertainment, Cloud, Fitness, etc.).
+- **Bill Alert System**: Visual indicators for "Due Today" or "Overdue" payments.
+
+### 3. 💳 AI Credit Intelligence
+
+Beyond distinct credit scores—a holistic view of financial health.
+
+- **ML Scoring**: Python-based service predicts creditworthiness based on spending patterns, reliable payments, and debt-to-income ratio.
+- **Credit DNA**: Breakdown of factors affecting the score (Payment History, Credit Mix, Age).
+- **Simulations**: "What-If" scenarios to see how actions impact the score.
+
+### 4. 📈 Wealth & Portfolio
+
+- **Real-Time Asset Tracking**: Monitoring Stocks, Crypto, and Cash.
+- **Cash Flow Analytics**: Beautiful area charts visualizing income vs. expenses over time.
+- **Net Worth Aggregator**: Centralized view of all user assets.
+
+---
+
+## 🛠️ Technology Stack
+
+### Frontend (`/apps/web`)
+
+- **Framework**: React 19 (Vite)
+- **Styling**: TailwindCSS v4 + Vanilla CSS Variables for theming.
+- **UI Library**: Custom Glassmorphism System, `lucide-react` icons.
+- **Animation**: `framer-motion` for fluid transitions.
+- **Visualization**: `recharts`, `react-simple-maps`, `d3-scale`.
+
+### Backend API (`/apps/api`)
+
+- **Runtime**: Node.js (Express)
+- **Database**: PostgreSQL
+- **ORM**: Prisma (with automated migrations).
+- **Language**: TypeScript.
+
+### AI/ML Service (`/services/ml`)
+
+- **Framework**: FastAPI (Python).
+- **Libraries**: `scikit-learn` (Random Forest, Isolation Forest), `pandas`, `numpy`.
+- **Function**: Provides real-time Fraud Scores and Credit Risk assessments via HTTP.
+
+---
+
+## ⚡ Quick Start
 
 ### Prerequisites
 
-- Node.js 18+
-- Python 3.11+
-- PostgreSQL 16+
-- Docker (optional)
+- Node.js v18+
+- Python 3.9+
+- PostgreSQL running locally.
 
-### Development
+### 1. Database Setup
 
 ```bash
-# Install dependencies
-npm install
+cd apps/api
+npx prisma db push
+npx prisma generate
+```
 
-# Start all services
+### 2. Start Services (Run in 3 separate terminals)
+
+**Frontend (Port 3000)**
+
+```bash
+cd apps/web
 npm run dev
-
-# Or start individually
-npm run dev:web   # Frontend at http://localhost:3000
-npm run dev:api   # Backend at http://localhost:3001
-npm run dev:ml    # ML Service at http://localhost:8000
 ```
 
-### With Docker
+**Backend API (Port 3001)**
 
 ```bash
-docker-compose up --build
+cd apps/api
+npm run dev
 ```
 
-## 📁 Project Structure
+**ML Service (Port 8000)**
 
-```
-visnova/
-├── apps/
-│   ├── web/          # React + Vite + Tailwind
-│   └── api/          # Express + Prisma
-├── services/
-│   └── ml/           # Python + FastAPI
-├── packages/
-│   └── shared/       # Shared types
-└── docker-compose.yml
+```bash
+cd services/ml
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
-## 🎨 Design System
+---
 
-**Theme**: VOID (Dark Black + Cyan)
+## 📂 Project Structure
 
-| Token          | Value     |
-| -------------- | --------- |
-| `void-black`   | `#0a0a0a` |
-| `void-surface` | `#151515` |
-| `cyan`         | `#00d4ff` |
+```mermaid
+graph TD
+    A[User Browser] -->|HTTP| B(Frontend - React/Vite)
+    B -->|REST API| C(Backend - Express)
+    C -->|SQL| D[(PostgreSQL DB)]
+    C -->|HTTP| E(AI Service - FastAPI)
+    E -->|Predict| F[ML Models]
+```
 
-## 📦 Tech Stack
+---
 
-| Layer      | Technology                            |
-| ---------- | ------------------------------------- |
-| Frontend   | React 18, Vite 5, Tailwind CSS v4     |
-| Backend    | Express.js, TypeScript, Prisma        |
-| Database   | PostgreSQL 16                         |
-| ML         | Python 3.11, FastAPI, scikit-learn    |
-| Blockchain | Merkle Tree (upgradeable to Ethereum) |
-
-## 📄 License
-
-MIT
+_Built with ❤️ by the Visnova Team_

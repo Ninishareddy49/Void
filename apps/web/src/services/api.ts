@@ -202,6 +202,16 @@ class ApiService {
       throw error
     }
   }
+
+  async createTransaction(data: Partial<Transaction>): Promise<any> {
+    const response = await fetch(`${API_BASE}/api/transactions`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to create transaction')
+    return response.json()
+  }
   
   // -----------------------------------------
   // ML SERVICE - GENERATOR
@@ -349,6 +359,19 @@ class ApiService {
       throw error
     }
   }
+
+  async getCreditHistory(userId: string): Promise<Array<{ score: number; calculatedAt: string; riskTier: string }>> {
+    try {
+      const response = await fetch(`${API_BASE}/api/credit-score/history?userId=${userId}`, {
+        headers: this.getHeaders()
+      })
+      if (!response.ok) throw new Error('Failed to fetch credit history')
+      return response.json()
+    } catch (error) {
+      console.error('getCreditHistory error:', error)
+      return []
+    }
+  }
   
   async getCreditTiers(): Promise<{ tiers: Array<{ name: string; range: string; description: string }> }> {
     try {
@@ -359,6 +382,84 @@ class ApiService {
       console.error('getCreditTiers error:', error)
       throw error
     }
+  }
+
+  // -----------------------------------------
+  // FRAUD RULES
+  // -----------------------------------------
+
+  async getFraudRules(userId: string): Promise<any[]> {
+    const response = await fetch(`${API_BASE}/api/fraud/rules/${userId}`, {
+      headers: this.getHeaders()
+    })
+    if (!response.ok) throw new Error('Failed to fetch rules')
+    return response.json()
+  }
+
+  async createFraudRule(rule: any): Promise<any> {
+    const response = await fetch(`${API_BASE}/api/fraud/rules`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(rule)
+    })
+    if (!response.ok) throw new Error('Failed to create rule')
+    return response.json()
+  }
+
+  async deleteFraudRule(ruleId: string): Promise<void> {
+    const response = await fetch(`${API_BASE}/api/fraud/rules/${ruleId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders()
+    })
+    if (!response.ok) throw new Error('Failed to delete rule')
+  }
+
+  async deleteFraudRuleByName(userId: string, name: string): Promise<void> {
+    const response = await fetch(`${API_BASE}/api/fraud/rules/name/${userId}/${name}`, {
+      method: 'DELETE',
+      headers: this.getHeaders()
+    })
+    if (!response.ok) throw new Error('Failed to delete rule')
+  }
+
+  // -----------------------------------------
+  // SUBSCRIPTIONS
+  // -----------------------------------------
+
+  async getSubscriptions(userId: string): Promise<any> {
+    const response = await fetch(`${API_BASE}/api/subscriptions?userId=${userId}`, {
+      headers: this.getHeaders()
+    })
+    if (!response.ok) throw new Error('Failed to fetch subscriptions')
+    return response.json()
+  }
+
+  async createSubscription(data: any): Promise<any> {
+    const response = await fetch(`${API_BASE}/api/subscriptions`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to create subscription')
+    return response.json()
+  }
+
+  async updateSubscription(id: string, data: any): Promise<any> {
+    const response = await fetch(`${API_BASE}/api/subscriptions/${id}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to update subscription')
+    return response.json()
+  }
+
+  async deleteSubscription(id: string): Promise<void> {
+    const response = await fetch(`${API_BASE}/api/subscriptions/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders()
+    })
+    if (!response.ok) throw new Error('Failed to delete subscription')
   }
   
   // -----------------------------------------

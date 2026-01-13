@@ -28,6 +28,30 @@ router.get('/', async (req, res) => {
   }
 })
 
+// GET /api/credit-score/history - Get score history
+router.get('/history', async (req, res) => {
+  try {
+    const userId = req.query.userId as string
+    if (!userId) return res.status(400).json({ error: 'userId required' })
+
+    const history = await prisma.creditScore.findMany({
+      where: { userId },
+      orderBy: { calculatedAt: 'asc' },
+      take: 12, // Last 12 records
+      select: {
+        score: true,
+        calculatedAt: true,
+        riskTier: true
+      }
+    })
+
+    res.json(history)
+  } catch (error) {
+    console.error('Failed to fetch credit history:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // POST /api/credit-score/calculate - Force recalculation
 router.post('/calculate', async (req, res) => {
   try {
