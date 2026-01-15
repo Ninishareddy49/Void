@@ -1,14 +1,14 @@
 /**
- * News API Routes - Real News Integration
- * Fetches financial news from NewsAPI.org and GNews.io
+ * News API Routes - Real News Integration with Personalization
+ * Fetches financial news from NewsAPI.org and tracks user preferences
  */
-import { Router } from 'express'
+import { Router, Response } from 'express'
+import { prisma } from '../lib/prisma'
 
 const router = Router()
 
-// API Keys - You need to get these from the providers
+// API Keys
 const NEWS_API_KEY = process.env.NEWS_API_KEY || ''
-const GNEWS_API_KEY = process.env.GNEWS_API_KEY || ''
 
 // Category to search query mapping
 const CATEGORY_QUERIES: Record<string, string> = {
@@ -94,75 +94,70 @@ async function fetchFromNewsAPI(query: string, pageSize: number = 20): Promise<N
   }
 }
 
-// Fetch from GNews.io (alternative free API)
-async function fetchFromGNews(query: string, max: number = 10): Promise<NewsArticle[]> {
-  if (!GNEWS_API_KEY) {
-    console.log('GNews key not configured')
-    return []
-  }
-  
-  try {
-    const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(query)}&lang=en&country=in&max=${max}&apikey=${GNEWS_API_KEY}`
-    const response = await fetch(url)
-    const data = await response.json()
-    
-    if (!data.articles) {
-      console.error('GNews error:', data.errors)
-      return []
-    }
-    
-    return data.articles.map((article: any, idx: number) => ({
-      id: `gnews-${idx}-${Date.now()}`,
-      title: article.title || 'Untitled',
-      description: article.description || article.content || '',
-      source: { name: article.source?.name || 'Unknown' },
-      author: null,
-      url: article.url,
-      urlToImage: article.image,
-      publishedAt: article.publishedAt,
-      category: 'markets',
-      sentiment: analyzeSentiment(article.title || '', article.description || ''),
-      isBreaking: idx < 2,
-    }))
-  } catch (error) {
-    console.error('GNews fetch error:', error)
-    return []
-  }
-}
-
-// Fallback mock data when APIs aren't configured
-const FALLBACK_NEWS: NewsArticle[] = [
-  {
-    id: 'fallback-1',
-    title: 'Configure NEWS_API_KEY to see real news',
-    description: 'Get a free API key from newsapi.org and add it to your .env file as NEWS_API_KEY to fetch real financial news.',
-    source: { name: 'Visnova System' },
-    url: 'https://newsapi.org',
-    urlToImage: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800',
-    publishedAt: new Date().toISOString(),
-    category: 'markets',
-    sentiment: 'neutral',
-    isBreaking: true,
-  },
-]
-
 // Cache for news data
 let newsCache: { data: NewsArticle[]; timestamp: number; category: string } | null = null
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
 
+// Get user's personalized categories based on their interaction history
+async function getPersonalizedCategories(userId: string): Promise<string[]> {
+  try {
+    const preferences = await prisma.userNewsPreference.findMany({
+      where: { userId },
+      orderBy: { weight: 'desc' },
+      take: 3,
+    })
+    
+    if (preferences.length === 0) {
+      // No preferences yet, return default mix
+      return ['markets', 'tech', 'crypto']
+    }
+    
+    return preferences.map(p => p.category)
+  } catch (error) {
+    console.error('Error fetching user preferences:', error)
+    return ['markets', 'tech', 'crypto']
+  }
+}
+
 // Get all news with optional filters
 router.get('/', async (req, res) => {
   try {
-    const { category = 'all', search, limit = 20, offset = 0 } = req.query
+    const { category = 'all', search, limit = 20, offset = 0, userId } = req.query
     const categoryStr = category as string
     
-    // Check cache
+    // Handle "For You" personalized feed
+    if (categoryStr === 'foryou' && userId) {
+      const personalizedCategories = await getPersonalizedCategories(userId as string)
+      console.log(`Personalized categories for user ${userId}:`, personalizedCategories)
+      
+      // Fetch from top 3 categories
+      const allArticles: NewsArticle[] = []
+      for (const cat of personalizedCategories) {
+        const query = CATEGORY_QUERIES[cat] || 'finance'
+        const articles = await fetchFromNewsAPI(query, 10)
+        allArticles.push(...articles.map(a => ({ ...a, category: cat })))
+      }
+      
+      // Shuffle and limit
+      const shuffled = allArticles.sort(() => Math.random() - 0.5)
+      const paginatedNews = shuffled.slice(Number(offset), Number(offset) + Number(limit))
+      
+      return res.json({
+        success: true,
+        data: paginatedNews,
+        total: shuffled.length,
+        hasMore: Number(offset) + Number(limit) < shuffled.length,
+        personalized: true,
+        categories: personalizedCategories,
+      })
+    }
+    
+    // Check cache for non-personalized requests
     const now = Date.now()
     if (newsCache && newsCache.category === categoryStr && (now - newsCache.timestamp) < CACHE_DURATION) {
       console.log('Returning cached news')
       let news = newsCache.data
       
-      // Apply search filter
       if (search) {
         const searchLower = (search as string).toLowerCase()
         news = news.filter(n => 
@@ -189,16 +184,11 @@ router.get('/', async (req, res) => {
     
     console.log(`Fetching news for category: ${categoryStr}, query: ${query}`)
     
-    // Try NewsAPI first, then GNews as fallback
     let articles = await fetchFromNewsAPI(query, 30)
     
+    // If no articles, return empty
     if (articles.length === 0) {
-      articles = await fetchFromGNews(query, 10)
-    }
-    
-    // If no APIs work, use fallback
-    if (articles.length === 0) {
-      articles = FALLBACK_NEWS
+      return res.json({ success: true, data: [], total: 0, hasMore: false })
     }
     
     // Assign categories to articles
@@ -220,7 +210,6 @@ router.get('/', async (req, res) => {
       )
     }
     
-    // Pagination
     const paginatedNews = filteredNews.slice(Number(offset), Number(offset) + Number(limit))
     
     res.json({
@@ -236,10 +225,81 @@ router.get('/', async (req, res) => {
   }
 })
 
-// Get breaking news
+// Track user interaction (click, bookmark, share)
+router.post('/track', async (req, res) => {
+  try {
+    const { userId, articleId, articleUrl, action, category } = req.body
+    
+    if (!userId || !articleId || !action || !category) {
+      return res.status(400).json({ success: false, error: 'Missing required fields' })
+    }
+    
+    // Record the interaction
+    await prisma.newsInteraction.create({
+      data: {
+        userId,
+        articleId,
+        articleUrl,
+        action,
+        category,
+      }
+    })
+    
+    // Update user's category preference
+    const preference = await prisma.userNewsPreference.upsert({
+      where: {
+        userId_category: { userId, category }
+      },
+      update: {
+        clicks: { increment: action === 'click' ? 1 : 0 },
+        weight: { increment: action === 'click' ? 0.2 : (action === 'bookmark' ? 0.5 : 0.1) },
+        lastViewed: new Date(),
+      },
+      create: {
+        userId,
+        category,
+        clicks: action === 'click' ? 1 : 0,
+        weight: 1.0 + (action === 'click' ? 0.2 : (action === 'bookmark' ? 0.5 : 0.1)),
+      }
+    })
+    
+    console.log(`Tracked ${action} for user ${userId} in category ${category}`)
+    
+    res.json({ 
+      success: true, 
+      message: 'Interaction tracked',
+      preference: {
+        category: preference.category,
+        weight: preference.weight,
+        clicks: preference.clicks,
+      }
+    })
+  } catch (error) {
+    console.error('Track interaction error:', error)
+    res.status(500).json({ success: false, error: 'Failed to track interaction' })
+  }
+})
+
+// Get user's news preferences
+router.get('/preferences/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params
+    
+    const preferences = await prisma.userNewsPreference.findMany({
+      where: { userId },
+      orderBy: { weight: 'desc' },
+    })
+    
+    res.json({ success: true, data: preferences })
+  } catch (error) {
+    console.error('Get preferences error:', error)
+    res.status(500).json({ success: false, error: 'Failed to get preferences' })
+  }
+})
+
+// Get breaking news from cache
 router.get('/breaking', async (_req, res) => {
   try {
-    // Use cached news data if available, mark first 3 as breaking
     if (newsCache && newsCache.data.length > 0) {
       const breakingNews = newsCache.data.slice(0, 3).map(article => ({
         ...article,
@@ -248,48 +308,18 @@ router.get('/breaking', async (_req, res) => {
       return res.json({ success: true, data: breakingNews })
     }
     
-    // Otherwise fetch fresh news
-    let breakingNews: NewsArticle[] = []
-    
-    if (NEWS_API_KEY) {
-      try {
-        // Use everything endpoint which works better with free tier
-        const url = `https://newsapi.org/v2/everything?q=stock market OR finance OR NIFTY&language=en&sortBy=publishedAt&pageSize=5&apiKey=${NEWS_API_KEY}`
-        const response = await fetch(url)
-        const data = await response.json()
-        
-        if (data.status === 'ok' && data.articles) {
-          breakingNews = data.articles.map((article: any, idx: number) => ({
-            id: `breaking-${idx}-${Date.now()}`,
-            title: article.title || 'Untitled',
-            description: article.description || '',
-            source: { name: article.source?.name || 'Unknown' },
-            author: article.author,
-            url: article.url,
-            urlToImage: article.urlToImage,
-            publishedAt: article.publishedAt,
-            category: 'markets',
-            sentiment: analyzeSentiment(article.title || '', article.description || ''),
-            isBreaking: true,
-          }))
-        }
-      } catch (error) {
-        console.error('Breaking news fetch error:', error)
-      }
-    }
-    
-    // If still empty, return empty array (UI will handle gracefully)
-    res.json({ success: true, data: breakingNews })
+    // Fetch fresh news for breaking
+    const articles = await fetchFromNewsAPI('stock market OR finance OR NIFTY', 5)
+    res.json({ success: true, data: articles.map(a => ({ ...a, isBreaking: true })) })
   } catch (error) {
     console.error('Breaking news error:', error)
     res.status(500).json({ success: false, error: 'Failed to fetch breaking news' })
   }
 })
 
-// Get trending topics (derived from news)
+// Get trending topics
 router.get('/trending', async (_req, res) => {
   try {
-    // Generate trending topics based on current date/time
     const topics = [
       { tag: '#NIFTY50', count: Math.floor(Math.random() * 10000) + 5000, trend: 'up' as const },
       { tag: '#Sensex', count: Math.floor(Math.random() * 8000) + 4000, trend: 'up' as const },
@@ -315,19 +345,12 @@ router.get('/category/:category', async (req, res) => {
     const { limit = 10 } = req.query
     
     const query = CATEGORY_QUERIES[category] || 'finance stock market'
-    let articles = await fetchFromNewsAPI(query, Number(limit))
+    const articles = await fetchFromNewsAPI(query, Number(limit))
     
-    if (articles.length === 0) {
-      articles = await fetchFromGNews(query, Number(limit))
-    }
-    
-    if (articles.length === 0) {
-      articles = FALLBACK_NEWS
-    }
-    
-    articles = articles.map(a => ({ ...a, category }))
-    
-    res.json({ success: true, data: articles })
+    res.json({ 
+      success: true, 
+      data: articles.map(a => ({ ...a, category })) 
+    })
   } catch (error) {
     console.error('Category news error:', error)
     res.status(500).json({ success: false, error: 'Failed to fetch category news' })
@@ -343,13 +366,7 @@ router.get('/search', async (req, res) => {
       return res.json({ success: true, data: [] })
     }
     
-    const query = q as string
-    let articles = await fetchFromNewsAPI(query, Number(limit))
-    
-    if (articles.length === 0) {
-      articles = await fetchFromGNews(query, Number(limit))
-    }
-    
+    const articles = await fetchFromNewsAPI(q as string, Number(limit))
     res.json({ success: true, data: articles })
   } catch (error) {
     console.error('Search error:', error)
@@ -360,7 +377,6 @@ router.get('/search', async (req, res) => {
 // Get market sentiment
 router.get('/sentiment', async (_req, res) => {
   try {
-    // Calculate sentiment from cached news
     let bullishCount = 0
     let bearishCount = 0
     let neutralCount = 0
@@ -374,7 +390,6 @@ router.get('/sentiment', async (_req, res) => {
         else neutralCount++
       }
     } else {
-      // Default values
       total = 100
       bullishCount = 65
       bearishCount = 20
@@ -401,7 +416,7 @@ router.get('/sentiment', async (_req, res) => {
   }
 })
 
-// Bookmark endpoints (placeholder for future DB integration)
+// Bookmark endpoints
 router.post('/bookmark', async (req, res) => {
   const { userId, articleId, title } = req.body
   if (!userId || !articleId) {
@@ -410,7 +425,7 @@ router.post('/bookmark', async (req, res) => {
   res.json({ success: true, message: 'Article bookmarked', data: { userId, articleId, title } })
 })
 
-router.get('/bookmarks/:userId', async (_req, res) => {
+router.get('/bookmarks/:userId', async (_req, res: Response) => {
   res.json({ success: true, data: [] })
 })
 

@@ -11,10 +11,7 @@ import { AdminLayout } from './components/layout/AdminLayout'
 import { AdminDashboard } from './pages/admin/AdminDashboard'
 import { TransactionGenerator } from './pages/admin/TransactionGenerator'
 import { FraudMonitor } from './pages/admin/FraudMonitor'
-import CreditScore from './pages/CreditScore'
 import Investments from './pages/Investments'
-import Subscriptions from './pages/Subscriptions'
-import Analytics from './pages/Analytics'
 import MoneyFlow from './pages/MoneyFlow'
 import WhatIf from './pages/WhatIf'
 import AIChat from './pages/AIChat'
@@ -73,15 +70,16 @@ function App() {
               <Route path="/dashboard" element={<Layout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="fraud" element={<FraudAlerts />} />
-                <Route path="credit" element={<CreditScore />} />
                 <Route path="investments" element={<Investments />} />
-                <Route path="subscriptions" element={<Subscriptions />} />
-                <Route path="analytics" element={<Analytics />} />
                 <Route path="money-flow" element={<MoneyFlow />} />
                 <Route path="what-if" element={<WhatIf />} />
                 <Route path="ai-chat" element={<AIChat />} />
                 <Route path="news" element={<News />} />
                 <Route path="settings" element={<Settings />} />
+                {/* Redirect old routes to Dashboard */}
+                <Route path="analytics" element={<Navigate to="/dashboard" replace />} />
+                <Route path="credit" element={<Navigate to="/dashboard" replace />} />
+                <Route path="subscriptions" element={<Navigate to="/dashboard" replace />} />
               </Route>
             </Route>
 

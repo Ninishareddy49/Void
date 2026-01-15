@@ -1,42 +1,17 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from '../context/ThemeContext'
 import { 
-  TrendingUp, 
-  TrendingDown, 
-  RefreshCw,
-  Loader2,
-  AlertTriangle,
-  Sparkles,
-  Shield,
-  Zap,
-  Receipt,
-  BarChart3,
-  LineChart,
-  AreaChart as AreaChartIcon,
-  AlertCircle,
-  CheckCircle
+  TrendingUp, TrendingDown, RefreshCw, Loader2, AlertTriangle, Sparkles, Shield, Zap,
+  Receipt, AlertCircle, CheckCircle, ChevronRight
 } from 'lucide-react'
 import { api, type Transaction } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell,
-  PieChart,
-  Pie,
-  LineChart as RechartsLineChart,
-  Line,
-  ReferenceLine
+  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, ReferenceLine
 } from 'recharts'
 
-// Format currency
+// ========== UTILITY FUNCTIONS ==========
 const formatINR = (amount: number): string => {
   if (Math.abs(amount) >= 100000) return `₹${(amount / 100000).toFixed(1)}L`
   if (Math.abs(amount) >= 1000) return `₹${(amount / 1000).toFixed(1)}K`
@@ -44,27 +19,193 @@ const formatINR = (amount: number): string => {
 }
 
 const formatINRFull = (amount: number): string => {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount)
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(amount)
 }
 
+// Animated counter hook
+function useAnimatedCounter(target: number, duration: number = 1000) {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    const start = performance.now()
+    const animate = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setCount(Math.round(target * eased))
+      if (progress < 1) requestAnimationFrame(animate)
+    }
+    requestAnimationFrame(animate)
+  }, [target, duration])
+  return count
+}
+
+// Chamfer styles
 const chamferMd = { clipPath: 'polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px)' }
 const chamferSm = { clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)' }
 
 const CATEGORY_COLORS = ['#0096FF', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e', '#06b6d4']
 
-// API response uses camelCase (from Prisma), we convert to snake_case for internal use
-interface ApiTransaction {
-  id: string
-  userId: string
-  amount: number
-  type: string
-  category: string | null
-  merchant: string | null
-  timestamp: string
-  isFraud: boolean
-  fraudScore: number
+// Animation variants
+const staggerContainer = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.1 } }
+}
+const staggerItem = { hidden: { y: 30, opacity: 0 }, show: { y: 0, opacity: 1, transition: { type: 'spring', damping: 20 } } }
+
+// ========== CREDIT SCORE GAUGE ==========
+function CreditScoreGauge({ score, size = 160 }: { score: number; size?: number }) {
+  const { colors, theme } = useTheme()
+  const isDark = theme === 'dark'
+  const normalized = Math.max(0, Math.min(1, (score - 300) / 550))
+  const circumference = 2 * Math.PI * (size * 0.4)
+  const arcLength = circumference * 0.75
+  const offset = arcLength - (normalized * arcLength)
+  
+  const getColor = (s: number) => {
+    if (s >= 800) return '#10b981'
+    if (s >= 740) return '#3b82f6'
+    if (s >= 670) return '#f59e0b'
+    if (s >= 580) return '#f97316'
+    return '#ef4444'
+  }
+  
+  const color = getColor(score)
+  const displayScore = useAnimatedCounter(score, 1500)
+  
+  return (
+    <div style={{ position: 'relative', width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(135deg)', overflow: 'visible' }}>
+        <circle cx={size/2} cy={size/2} r={size*0.4} fill="none" stroke={isDark ? '#333' : '#e5e7eb'} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${arcLength} ${circumference}`} />
+        <motion.circle 
+          cx={size/2} cy={size/2} r={size*0.4} fill="none" stroke={color}
+          strokeWidth="12" strokeLinecap="round" 
+          strokeDasharray={`${arcLength} ${circumference}`}
+          initial={{ strokeDashoffset: arcLength }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 1.5, ease: "easeOut" }}
+          style={{ filter: `drop-shadow(0 0 8px ${color}60)` }}
+        />
+      </svg>
+      <div style={{ position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: size*0.1 }}>
+        <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.3, type: 'spring' }}
+          style={{ fontSize: size*0.25, fontWeight: 900, letterSpacing: '-1px', color }}>
+          {displayScore}
+        </motion.div>
+        <div style={{ fontSize: 10, fontWeight: 600, marginTop: 2, textTransform: 'uppercase', letterSpacing: '1px', color: colors.textMuted }}>
+          {score >= 800 ? 'Excellent' : score >= 740 ? 'Very Good' : score >= 670 ? 'Good' : score >= 580 ? 'Fair' : 'Poor'}
+        </div>
+      </div>
+    </div>
+  )
 }
 
+// ========== 3D HOVER CARD ==========
+function Card3D({ children, style, delay = 0 }: { children: React.ReactNode; style?: React.CSSProperties; delay?: number }) {
+  const { colors } = useTheme()
+  const ref = useRef<HTMLDivElement>(null)
+  const [rotateX, setRotateX] = useState(0)
+  const [rotateY, setRotateY] = useState(0)
+  const [isHovered, setIsHovered] = useState(false)
+  
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!ref.current) return
+    const rect = ref.current.getBoundingClientRect()
+    const x = (e.clientX - rect.left) / rect.width - 0.5
+    const y = (e.clientY - rect.top) / rect.height - 0.5
+    setRotateX(-y * 15)
+    setRotateY(x * 15)
+  }
+  
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, type: 'spring', damping: 20 }}
+      onMouseMove={handleMouseMove}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => { setRotateX(0); setRotateY(0); setIsHovered(false) }}
+      style={{ 
+        background: colors.bgCard,
+        border: `1px solid ${isHovered ? colors.accent + '50' : colors.border}`,
+        borderRadius: 16,
+        padding: 24,
+        transform: `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+        transformStyle: 'preserve-3d',
+        transition: 'border-color 0.3s, box-shadow 0.3s',
+        boxShadow: isHovered ? `0 20px 40px ${colors.accent}15, 0 0 0 1px ${colors.accent}20` : 'none',
+        ...style
+      }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+// ========== SUBSCRIPTION ITEM ==========
+interface SubscriptionItemProps {
+  sub: { id?: string; name: string; category: string; amount: number; nextBillingDate: string }
+  colors: { bgElevated: string; accent: string; textPrimary: string; textMuted: string }
+  now: number
+}
+
+function SubscriptionItem({ sub, colors, now }: SubscriptionItemProps) {
+  const daysLeft = Math.ceil((new Date(sub.nextBillingDate).getTime() - now) / (1000 * 60 * 60 * 24))
+  const catColors: Record<string, string> = { Entertainment: '#8b5cf6', Productivity: '#3b82f6', Music: '#ec4899', Cloud: '#06b6d4', Fitness: '#10b981' }
+  
+  return (
+    <motion.div whileHover={{ x: 4, scale: 1.01 }} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: colors.bgElevated, borderRadius: 10, cursor: 'pointer' }}>
+      <div style={{ width: 36, height: 36, borderRadius: 8, background: catColors[sub.category] || colors.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700 }}>
+        {sub.name[0]}
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: colors.textPrimary }}>{sub.name}</div>
+        <div style={{ fontSize: 11, color: colors.textMuted }}>{sub.category}</div>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: colors.textPrimary }}>₹{sub.amount}</div>
+        <div style={{ fontSize: 10, color: daysLeft <= 3 ? '#ef4444' : colors.textMuted }}>{daysLeft}d left</div>
+      </div>
+    </motion.div>
+  )
+}
+
+// ========== STAT CARD ==========
+interface StatCardProps {
+  icon: React.ComponentType<{ size: number; color: string }>
+  label: string
+  value: string
+  color: string
+  delay: number
+}
+
+function StatCard({ icon: Icon, label, value, color, delay }: StatCardProps) {
+  const { colors } = useTheme()
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ delay, type: 'spring', damping: 20 }}
+      whileHover={{ y: -4, boxShadow: `0 12px 30px ${color}20` }}
+      style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: 16, borderRadius: 12, ...chamferSm }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <div style={{ padding: 6, borderRadius: 8, background: color + '15' }}>
+          <Icon size={14} color={color} />
+        </div>
+        <span style={{ fontSize: 11, color: colors.textMuted }}>{label}</span>
+      </div>
+      <p style={{ fontSize: 20, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>{value}</p>
+    </motion.div>
+  )
+}
+
+// ========== API TYPES ==========
+interface ApiTransaction {
+  id: string; userId: string; amount: number; type: string; category: string | null;
+  merchant: string | null; timestamp: string; isFraud: boolean; fraudScore: number
+}
+
+// ========== MAIN DASHBOARD ==========
 export function Dashboard() {
   const { colors } = useTheme()
   const { user } = useAuth()
@@ -73,337 +214,168 @@ export function Dashboard() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year'>('month')
-  const [chartType, setChartType] = useState<'bar' | 'line' | 'area'>('bar')
+  
+  // Credit Score State
+  const [creditScore, setCreditScore] = useState<number>(750)
+  
+  // Subscriptions State
+  interface SubData { id?: string; name: string; category: string; amount: number; nextBillingDate: string }
+  const [subscriptions, setSubscriptions] = useState<SubData[]>([])
+  const [subsStats, setSubsStats] = useState<{ monthlyTotal: number; active: number } | null>(null)
+  
+  // Current time for subscription calculations
+  const now = useMemo(() => Date.now(), [])
 
-  // Filter transactions by time range
+  // Filter transactions
   const filteredTransactions = useMemo(() => {
-    const now = new Date()
+    const nowDate = new Date()
     const cutoff = new Date()
-    if (timeRange === 'week') cutoff.setDate(now.getDate() - 7)
-    else if (timeRange === 'month') cutoff.setDate(now.getDate() - 30)
-    else cutoff.setFullYear(now.getFullYear() - 1)
+    if (timeRange === 'week') cutoff.setDate(nowDate.getDate() - 7)
+    else if (timeRange === 'month') cutoff.setDate(nowDate.getDate() - 30)
+    else cutoff.setFullYear(nowDate.getFullYear() - 1)
     return allTransactions.filter(t => new Date(t.timestamp) >= cutoff)
   }, [allTransactions, timeRange])
 
-  // Stats - FIXED: No hardcoded starting balance
+  // Stats calculation
   const stats = useMemo(() => {
     if (filteredTransactions.length === 0) return null
-    
     const income = filteredTransactions.filter(t => t.type === 'CREDIT')
     const expenses = filteredTransactions.filter(t => t.type === 'DEBIT' || t.type === 'SUBSCRIPTION')
-    
     const totalIncome = income.reduce((sum, t) => sum + Math.abs(t.amount), 0)
     const totalExpenses = expenses.reduce((sum, t) => sum + Math.abs(t.amount), 0)
     const netCashFlow = totalIncome - totalExpenses
-    
     const categoryBreakdown: Record<string, number> = {}
-    expenses.forEach(t => {
-      const cat = t.category || 'Other'
-      categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + Math.abs(t.amount)
-    })
-    
+    expenses.forEach(t => { const cat = t.category || 'Other'; categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + Math.abs(t.amount) })
     const fraudCount = filteredTransactions.filter(t => t.is_fraud).length
     const days = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 365
-    
-    // Calculate balance as: Total Income - Total Expenses (realistic, no hardcoded base)
-    // This represents actual savings/debt from transactions
-    const currentBalance = netCashFlow
-    
-    // Financial Health Score (0-100)
-    // Based on: savings rate, spending consistency, fraud alerts
     const savingsRate = totalIncome > 0 ? (netCashFlow / totalIncome) * 100 : 0
     const avgDailySpend = totalExpenses / days
-    const avgDailyIncome = totalIncome / days
-    const burnRate = avgDailyIncome > 0 ? avgDailySpend / avgDailyIncome : 1
-    
-    // Health score calculation
     let healthScore = 100
-    if (savingsRate < 0) healthScore -= 40 // Negative savings = bad
+    if (savingsRate < 0) healthScore -= 40
     else if (savingsRate < 10) healthScore -= 20
     else if (savingsRate < 20) healthScore -= 10
-    
-    if (burnRate > 1) healthScore -= 30 // Spending more than earning
+    const burnRate = totalIncome > 0 ? avgDailySpend / (totalIncome / days) : 1
+    if (burnRate > 1) healthScore -= 30
     else if (burnRate > 0.8) healthScore -= 15
-    else if (burnRate > 0.6) healthScore -= 5
-    
     if (fraudCount > 0) healthScore -= fraudCount * 5
-    
     healthScore = Math.max(0, Math.min(100, healthScore))
-    
-    // Risk level based on health score
-    const riskLevel = healthScore >= 70 ? 'LOW' : healthScore >= 40 ? 'MEDIUM' : 'HIGH'
-    
-    // Days until balance hits zero (if spending exceeds income)
-    const dailyNetBurn = avgDailySpend - avgDailyIncome
-    const daysUntilZero = dailyNetBurn > 0 && currentBalance > 0 
-      ? Math.floor(currentBalance / dailyNetBurn)
-      : null
-    
-    return {
-      totalBalance: currentBalance,
-      totalIncome, 
-      totalExpenses, 
-      netCashFlow, 
-      fraudCount,
-      transactionCount: filteredTransactions.length,
-      categoryBreakdown,
-      avgDailySpend,
-      avgDailyIncome,
-      savingsRate,
-      healthScore,
-      riskLevel,
-      daysUntilZero,
-      burnRate,
-      incomeCount: income.length,
-      expenseCount: expenses.length
-    }
+    return { totalBalance: netCashFlow, totalIncome, totalExpenses, netCashFlow, fraudCount, transactionCount: filteredTransactions.length, categoryBreakdown, avgDailySpend, savingsRate, healthScore, incomeCount: income.length, expenseCount: expenses.length, burnRate }
   }, [filteredTransactions, timeRange])
 
-  // Balance trend - FIXED: Cumulative running balance including opening balance
+  // Balance trend data
   const balanceTrendData = useMemo(() => {
     if (allTransactions.length === 0) return []
-    
-    // 1. Determine Window Start Date
-    const now = new Date()
+    const nowDate = new Date()
     const limit = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 90
-    const startDate = new Date()
-    startDate.setDate(now.getDate() - limit)
-    
-    // 2. Calculate Opening Balance (Sum of all txns BEFORE start date)
-    let runningBalance = 0
-    // Sort ALL transactions chronologically
+    const startDate = new Date(); startDate.setDate(nowDate.getDate() - limit)
     const sortedAll = [...allTransactions].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-    
-    // Split into prior and current window
     const priorTxns = sortedAll.filter(t => new Date(t.timestamp) < startDate)
     const windowTxns = sortedAll.filter(t => new Date(t.timestamp) >= startDate)
-    
-    // Calculate opening balance
-    priorTxns.forEach(t => {
-      runningBalance += t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)
-    })
-    
+    let runningBalance = priorTxns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
     const dailyData: Record<string, { date: string; balance: number; expenses: number; income: number }> = {}
-    
-    // Initialize days in window with opening balance (to prevent gaps)
     for (let i = 0; i <= limit; i++) {
-        const d = new Date(startDate)
-        d.setDate(d.getDate() + i)
-        const dateStr = d.toISOString().split('T')[0]
-        dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
+      const d = new Date(startDate); d.setDate(d.getDate() + i)
+      const dateStr = d.toISOString().split('T')[0]
+      dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
     }
-
-    // Process window transactions
     windowTxns.forEach(tx => {
       const dateStr = tx.timestamp.split('T')[0]
-      if (!dailyData[dateStr]) { // Should exist from loop, but safe fallback
-        dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
-      }
-      
-      if (tx.type === 'CREDIT') {
-        dailyData[dateStr].income += Math.abs(tx.amount)
-        runningBalance += Math.abs(tx.amount)
-      } else {
-        dailyData[dateStr].expenses += Math.abs(tx.amount)
-        runningBalance -= Math.abs(tx.amount)
-      }
-      // Update balance for this day (and carry forward logic handled by sorted order implicitly if we re-loop, 
-      // but here we need to ensure subsequent days get updated if we only process txns. 
-      // Better approach: Calculate daily net change, then cumulative sum)
+      if (!dailyData[dateStr]) dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
+      if (tx.type === 'CREDIT') { dailyData[dateStr].income += Math.abs(tx.amount); runningBalance += Math.abs(tx.amount) }
+      else { dailyData[dateStr].expenses += Math.abs(tx.amount); runningBalance -= Math.abs(tx.amount) }
     })
-
-    // Re-calculate running balance day-by-day to ensure carry-forward correctness
     const sortedDays = Object.values(dailyData).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    
-    let currentRun = calculateOpeningBalance(priorTxns) // Helper or re-calc
-    
-    function calculateOpeningBalance(txns: Transaction[]) {
-        return txns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
-    }
-    currentRun = calculateOpeningBalance(priorTxns)
-
-    const finalData = sortedDays.map(day => {
-        currentRun += day.income - day.expenses
-        return { ...day, balance: currentRun }
-    })
-    
-    return finalData
+    let currentRun = priorTxns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
+    return sortedDays.map(day => { currentRun += day.income - day.expenses; return { ...day, balance: currentRun } })
   }, [allTransactions, timeRange])
 
-  // Daily spending data
-  const dailySpendingData = useMemo(() => {
-    if (filteredTransactions.length === 0) return []
-    
-    const dailyData: Record<string, { date: string; amount: number; count: number }> = {}
-    
-    filteredTransactions.filter(t => t.type !== 'CREDIT').forEach(tx => {
-      const dateStr = tx.timestamp.split('T')[0]
-      if (!dailyData[dateStr]) dailyData[dateStr] = { date: dateStr, amount: 0, count: 0 }
-      dailyData[dateStr].amount += Math.abs(tx.amount)
-      dailyData[dateStr].count++
-    })
-    
-    const result = Object.values(dailyData).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    const limit = timeRange === 'week' ? 7 : timeRange === 'month' ? 14 : 30
-    return result.slice(-limit)
-  }, [filteredTransactions, timeRange])
-
-  // Category data
+  // Category data for pie chart
   const categoryData = useMemo(() => {
     if (!stats) return []
-    return Object.entries(stats.categoryBreakdown)
-      .map(([name, value], idx) => ({ name, value, fill: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 6)
+    return Object.entries(stats.categoryBreakdown).map(([name, value], idx) => ({ name, value, fill: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] })).sort((a, b) => b.value - a.value).slice(0, 6)
   }, [stats])
 
-  // Fetch transactions
-  const loadTransactions = useCallback(async () => {
+  // Fetch all data
+  const loadData = useCallback(async () => {
     if (!user?.id) return
-    setIsLoading(true)
-    setError(null)
+    setIsLoading(true); setError(null)
     try {
-      const result = await api.getTransactions(user.id, 500, 0)
-      const txns: Transaction[] = (result.transactions as unknown as ApiTransaction[]).map((t) => ({
-        id: t.id, user_id: t.userId, amount: Number(t.amount),
-        type: t.type as 'CREDIT' | 'DEBIT' | 'SUBSCRIPTION', category: t.category || 'Other',
-        merchant: t.merchant || 'Unknown', timestamp: t.timestamp,
-        day_of_week: new Date(t.timestamp).getDay(),
-        hour_of_day: new Date(t.timestamp).getHours(),
+      const [txResult, creditData, subsData] = await Promise.all([
+        api.getTransactions(user.id, 500, 0),
+        api.getCreditScore(user.id).catch(() => ({ score: 750 })),
+        api.getSubscriptions(user.id).catch(() => ({ subscriptions: [], stats: null }))
+      ])
+      const txns: Transaction[] = (txResult.transactions as unknown as ApiTransaction[]).map(t => ({
+        id: t.id, user_id: t.userId, amount: Number(t.amount), type: t.type as 'CREDIT' | 'DEBIT' | 'SUBSCRIPTION',
+        category: t.category || 'Other', merchant: t.merchant || 'Unknown', timestamp: t.timestamp,
+        day_of_week: new Date(t.timestamp).getDay(), hour_of_day: new Date(t.timestamp).getHours(),
         is_fraud: t.isFraud || false, fraud_score: t.fraudScore || 0
       }))
       setAllTransactions(txns)
-    } catch (err) {
-      console.error('Failed to load transactions:', err)
-      setError('Failed to load transactions')
-    } finally {
-      setIsLoading(false)
-    }
+      setCreditScore(creditData?.score || 750)
+      setSubscriptions(subsData?.subscriptions || [])
+      setSubsStats(subsData?.stats || null)
+    } catch (e) { console.error('Failed to load:', e); setError('Failed to load data') }
+    finally { setIsLoading(false) }
   }, [user?.id])
 
   // Generate transactions
   const generateTransactions = async () => {
     if (!user?.id) return
-    setIsGenerating(true)
-    setError(null)
+    setIsGenerating(true); setError(null)
     try {
       const days = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 90
       await api.generateTransactions({ user_id: user.id, days, transactions_per_day: 4, fraud_rate: 0.02 })
-      await loadTransactions()
-    } catch (err) {
-      console.error('Failed to generate:', err)
-      setError('ML service unavailable')
-    } finally {
-      setIsGenerating(false)
-    }
+      await loadData()
+    } catch (e) { console.error(e); setError('ML service unavailable') }
+    finally { setIsGenerating(false) }
   }
 
-  useEffect(() => { loadTransactions() }, [loadTransactions])
+  useEffect(() => { loadData() }, [loadData])
 
   const incomePercent = stats ? (stats.totalIncome / (stats.totalIncome + stats.totalExpenses || 1)) * 100 : 50
   const expensePercent = stats ? (stats.totalExpenses / (stats.totalIncome + stats.totalExpenses || 1)) * 100 : 50
+  const getHealthColor = (score: number) => score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#f43f5e'
 
-  // Get health score color
-  const getHealthColor = (score: number) => {
-    if (score >= 70) return '#10b981'
-    if (score >= 40) return '#f59e0b'
-    return '#f43f5e'
-  }
-
-  // Render spending chart
-  const renderSpendingChart = () => {
-    const commonProps = { data: dailySpendingData, margin: { top: 10, right: 10, left: 0, bottom: 5 } }
-    
-    if (chartType === 'bar') {
-      return (
-        <BarChart {...commonProps}>
-          <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric' })}
-            stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
-          <YAxis tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={50} />
-          <Tooltip formatter={(v: number | undefined) => [formatINRFull(v || 0), 'Spent']}
-            contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }}
-            labelFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} />
-          <Bar dataKey="amount" radius={[4, 4, 0, 0]}>
-            {dailySpendingData.map((_, idx) => (
-              <Cell key={idx} fill={idx === dailySpendingData.length - 1 ? '#f43f5e' : `${colors.accent}80`} />
-            ))}
-          </Bar>
-        </BarChart>
-      )
-    } else if (chartType === 'line') {
-      return (
-        <RechartsLineChart {...commonProps}>
-          <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric' })}
-            stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
-          <YAxis tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={50} />
-          <Tooltip formatter={(v: number | undefined) => [formatINRFull(v || 0), 'Spent']}
-            contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }} />
-          <Line type="monotone" dataKey="amount" stroke="#f43f5e" strokeWidth={2} dot={{ fill: '#f43f5e', r: 4 }} />
-        </RechartsLineChart>
-      )
-    } else {
-      return (
-        <AreaChart {...commonProps}>
-          <defs>
-            <linearGradient id="spendGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f43f5e" stopOpacity={0.4} />
-              <stop offset="100%" stopColor="#f43f5e" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric' })}
-            stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
-          <YAxis tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={50} />
-          <Tooltip formatter={(v: number | undefined) => [formatINRFull(v || 0), 'Spent']}
-            contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }} />
-          <Area type="monotone" dataKey="amount" stroke="#f43f5e" strokeWidth={2} fill="url(#spendGrad)" />
-        </AreaChart>
-      )
-    }
-  }
+  // Animated values
+  const netCashFlowAnimated = useAnimatedCounter(stats?.netCashFlow || 0, 1500)
+  const totalIncomeAnimated = useAnimatedCounter(stats?.totalIncome || 0, 1500)
+  const totalExpensesAnimated = useAnimatedCounter(stats?.totalExpenses || 0, 1500)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700, color: colors.textPrimary, marginBottom: '4px' }}>
-            Hey, <span style={{ color: colors.accent }}>{user?.name?.split(' ')[0] || 'there'}</span> 👋
+          <h1 style={{ fontSize: '28px', fontWeight: 800, color: colors.textPrimary, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: 12 }}>
+            Hey, <span style={{ background: `linear-gradient(135deg, ${colors.accent}, #a855f7)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{user?.name?.split(' ')[0] || 'there'}</span> 
+            <motion.span animate={{ rotate: [0, 20, -20, 0] }} transition={{ duration: 0.5, delay: 0.5 }}>👋</motion.span>
           </h1>
-          <p style={{ color: colors.textMuted, fontSize: '14px' }}>
-            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </p>
+          <p style={{ color: colors.textMuted, fontSize: '14px' }}>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
-        
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{ display: 'flex', gap: '4px', padding: '4px', background: colors.bgCard, border: `1px solid ${colors.border}`, ...chamferSm }}>
             {(['week', 'month', 'year'] as const).map((range) => (
               <motion.button key={range} onClick={() => setTimeRange(range)} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                style={{ padding: '8px 16px', fontSize: '13px', fontWeight: 500, cursor: 'pointer', border: 'none',
-                  background: timeRange === range ? colors.accent : 'transparent',
-                  color: timeRange === range ? '#fff' : colors.textMuted, ...chamferSm }}>
+                style={{ padding: '8px 16px', fontSize: '13px', fontWeight: 500, cursor: 'pointer', border: 'none', background: timeRange === range ? colors.accent : 'transparent', color: timeRange === range ? '#fff' : colors.textMuted, ...chamferSm }}>
                 {range === 'week' ? '7D' : range === 'month' ? '30D' : '1Y'}
               </motion.button>
             ))}
           </div>
-          
           {['admin', 'ADMIN'].includes(user?.role || '') && (
             <motion.button onClick={generateTransactions} disabled={isGenerating} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px',
-                background: `linear-gradient(135deg, ${colors.accent}, #0077CC)`, border: 'none', color: '#fff',
-                cursor: isGenerating ? 'wait' : 'pointer', fontSize: '13px', fontWeight: 600, ...chamferSm }}>
-              {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              <span>Generate</span>
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: `linear-gradient(135deg, ${colors.accent}, #a855f7)`, border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600, ...chamferSm }}>
+              {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Generate
             </motion.button>
           )}
-          
-          <motion.button onClick={loadTransactions} disabled={isLoading} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+          <motion.button onClick={loadData} disabled={isLoading} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
             style={{ padding: '10px', background: colors.bgCard, border: `1px solid ${colors.border}`, color: colors.textSecondary, cursor: 'pointer', ...chamferSm }}>
-            {isLoading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+            <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
           </motion.button>
         </div>
-      </div>
+      </motion.div>
 
-      {/* Error */}
+      {/* Error Banner */}
       <AnimatePresence>
         {error && (
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
@@ -416,244 +388,163 @@ export function Dashboard() {
 
       {/* Empty State */}
       {!isLoading && allTransactions.length === 0 && (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
           style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: '80px 40px', textAlign: 'center', ...chamferMd }}>
-          <div style={{ width: '80px', height: '80px', margin: '0 auto 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: colors.accentGlow, borderRadius: '50%' }}>
+          <motion.div animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 2 }}
+            style={{ width: '80px', height: '80px', margin: '0 auto 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `linear-gradient(135deg, ${colors.accent}30, ${colors.accent}10)`, borderRadius: '50%' }}>
             <Sparkles size={36} color={colors.accent} />
-          </div>
+          </motion.div>
           <h2 style={{ fontSize: '24px', fontWeight: 700, color: colors.textPrimary, marginBottom: '8px' }}>Let's get started</h2>
-          <p style={{ color: colors.textMuted, fontSize: '15px', marginBottom: '24px' }}>Generate your first batch of transactions</p>
-          <motion.button onClick={generateTransactions} disabled={isGenerating} whileHover={{ scale: 1.02 }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '14px 28px',
-              background: `linear-gradient(135deg, ${colors.accent}, #0077CC)`, border: 'none', color: '#fff',
-              cursor: 'pointer', fontSize: '15px', fontWeight: 600, ...chamferSm }}>
-            {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-            <span>Generate Transactions</span>
+          <p style={{ color: colors.textMuted, fontSize: '15px', marginBottom: '24px' }}>Generate your first transactions</p>
+          <motion.button onClick={generateTransactions} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '14px 28px', background: `linear-gradient(135deg, ${colors.accent}, #a855f7)`, border: 'none', color: '#fff', cursor: 'pointer', fontSize: '15px', fontWeight: 600, ...chamferSm }}>
+            {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />} Generate Transactions
           </motion.button>
         </motion.div>
       )}
 
       {/* Main Dashboard */}
       {stats && (
-        <>
-          {/* ROW 1: Circular Widget + Balance Trend */}
-          <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '20px' }}>
-            {/* Circular Balance + Health Score */}
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              
-              {/* Health Score Badge */}
-              <div style={{ 
-                display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', marginBottom: '16px',
-                background: `${getHealthColor(stats.healthScore)}15`, 
-                border: `1px solid ${getHealthColor(stats.healthScore)}30`,
-                borderRadius: '20px'
-              }}>
-                {stats.healthScore >= 70 ? <CheckCircle size={14} color={getHealthColor(stats.healthScore)} /> :
-                  <AlertCircle size={14} color={getHealthColor(stats.healthScore)} />}
-                <span style={{ fontSize: '12px', fontWeight: 600, color: getHealthColor(stats.healthScore) }}>
-                  {stats.riskLevel === 'LOW' ? 'Healthy' : stats.riskLevel === 'MEDIUM' ? 'Caution' : 'At Risk'} • {stats.healthScore}/100
-                </span>
-              </div>
-              
-              <div style={{ position: 'relative', width: '160px', height: '160px', marginBottom: '16px' }}>
-                <svg width="160" height="160" style={{ transform: 'rotate(-90deg)' }}>
-                  <circle cx="80" cy="80" r="68" fill="none" stroke={colors.border} strokeWidth="8" />
-                  <circle cx="80" cy="80" r="68" fill="none" stroke="#10b981" strokeWidth="8"
-                    strokeDasharray={`${incomePercent * 4.27} 427`} strokeLinecap="round"
-                    style={{ filter: 'drop-shadow(0 0 4px rgba(16,185,129,0.5))' }} />
-                  <circle cx="80" cy="80" r="55" fill="none" stroke={colors.border} strokeWidth="6" />
-                  <circle cx="80" cy="80" r="55" fill="none" stroke="#f43f5e" strokeWidth="6"
-                    strokeDasharray={`${expensePercent * 3.45} 345`} strokeLinecap="round"
-                    style={{ filter: 'drop-shadow(0 0 4px rgba(244,63,94,0.5))' }} />
+        <motion.div variants={staggerContainer} initial="hidden" animate="show" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          
+          {/* ROW 1: Hero Cards */}
+          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: '1fr 200px 1fr', gap: '20px' }}>
+            
+            {/* Net Worth Ring */}
+            <Card3D delay={0} style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+              <div style={{ position: 'relative', width: '140px', height: '140px', flexShrink: 0 }}>
+                <svg width="140" height="140" style={{ transform: 'rotate(-90deg)' }}>
+                  <circle cx="70" cy="70" r="58" fill="none" stroke={colors.border} strokeWidth="10" />
+                  <motion.circle cx="70" cy="70" r="58" fill="none" stroke="#10b981" strokeWidth="10"
+                    initial={{ strokeDasharray: '0 365' }} animate={{ strokeDasharray: `${incomePercent * 3.64} 365` }}
+                    transition={{ duration: 1.5 }} strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 4px rgba(16,185,129,0.5))' }} />
+                  <motion.circle cx="70" cy="70" r="45" fill="none" stroke={colors.border} strokeWidth="8" />
+                  <motion.circle cx="70" cy="70" r="45" fill="none" stroke="#f43f5e" strokeWidth="8"
+                    initial={{ strokeDasharray: '0 283' }} animate={{ strokeDasharray: `${expensePercent * 2.83} 283` }}
+                    transition={{ duration: 1.5, delay: 0.3 }} strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 4px rgba(244,63,94,0.5))' }} />
                 </svg>
-                
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <p style={{ fontSize: '9px', color: colors.textMuted }}>Net</p>
-                  <motion.p key={stats.netCashFlow} initial={{ scale: 0.9 }} animate={{ scale: 1 }}
-                    style={{ fontSize: '18px', fontWeight: 700, color: stats.netCashFlow >= 0 ? '#10b981' : '#f43f5e' }}>
-                    {stats.netCashFlow >= 0 ? '+' : ''}{formatINR(stats.netCashFlow)}
-                  </motion.p>
-                </div>
-              </div>
-              
-              <div style={{ display: 'flex', gap: '16px', marginBottom: '12px' }}>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
-                    <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
-                    <span style={{ fontSize: '9px', color: colors.textMuted }}>Income</span>
-                  </div>
-                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#10b981' }}>{formatINR(stats.totalIncome)}</p>
-                </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
-                    <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f43f5e' }} />
-                    <span style={{ fontSize: '9px', color: colors.textMuted }}>Expenses</span>
-                  </div>
-                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#f43f5e' }}>{formatINR(stats.totalExpenses)}</p>
-                </div>
-              </div>
-              
-              {/* Warning if overspending */}
-              {stats.daysUntilZero !== null && stats.daysUntilZero < 30 && (
-                <div style={{ width: '100%', padding: '10px', background: 'rgba(244,63,94,0.1)',
-                  border: '1px solid rgba(244,63,94,0.2)', textAlign: 'center', ...chamferSm }}>
-                  <span style={{ fontSize: '11px', color: '#f43f5e' }}>
-                    ⚠️ At current rate, balance hits ₹0 in {stats.daysUntilZero} days
-                  </span>
-                </div>
-              )}
-              
-              {stats.burnRate <= 1 && (
-                <div style={{ width: '100%', padding: '10px', background: 'rgba(16,185,129,0.1)',
-                  border: '1px solid rgba(16,185,129,0.2)', textAlign: 'center', ...chamferSm }}>
-                  <span style={{ fontSize: '11px', color: '#10b981' }}>
-                    ✓ Spending is under control ({((1 - stats.burnRate) * 100).toFixed(0)}% saved)
-                  </span>
-                </div>
-              )}
-            </motion.div>
-
-            {/* Balance Trend */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-              style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: '24px', ...chamferMd }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 600, color: colors.textPrimary }}>Balance & Expenses</h3>
-                  <p style={{ fontSize: '11px', color: colors.textMuted, marginTop: '2px' }}>
-                    Daily trend • Balance below ₹0 = Risk Zone
+                  <p style={{ fontSize: '8px', color: colors.textMuted, marginBottom: 2 }}>NET</p>
+                  <p style={{ fontSize: '16px', fontWeight: 700, color: stats.netCashFlow >= 0 ? '#10b981' : '#f43f5e' }}>
+                    {stats.netCashFlow >= 0 ? '+' : ''}{formatINR(netCashFlowAnimated)}
                   </p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: colors.accent }} />
-                    <span style={{ fontSize: '10px', color: colors.textMuted }}>Balance</span>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <div style={{ padding: '4px 10px', borderRadius: 20, background: getHealthColor(stats.healthScore) + '20', display: 'flex', alignItems: 'center', gap: 4 }}>
+                    {stats.healthScore >= 70 ? <CheckCircle size={12} color={getHealthColor(stats.healthScore)} /> : <AlertCircle size={12} color={getHealthColor(stats.healthScore)} />}
+                    <span style={{ fontSize: 11, fontWeight: 600, color: getHealthColor(stats.healthScore) }}>{stats.healthScore}/100</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#f43f5e' }} />
-                    <span style={{ fontSize: '10px', color: colors.textMuted }}>Expenses</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Income</span></div>
+                    <p style={{ fontSize: 15, fontWeight: 700, color: '#10b981', margin: 0 }}>{formatINR(totalIncomeAnimated)}</p>
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f43f5e' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Expenses</span></div>
+                    <p style={{ fontSize: 15, fontWeight: 700, color: '#f43f5e', margin: 0 }}>{formatINR(totalExpensesAnimated)}</p>
                   </div>
                 </div>
               </div>
-              
+            </Card3D>
+
+            {/* Credit Score */}
+            <Card3D delay={0.1} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+              <CreditScoreGauge score={creditScore} size={130} />
+              <motion.div whileHover={{ x: 4 }} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 8, cursor: 'pointer', color: colors.accent, fontSize: 11, fontWeight: 600 }}>
+                View details <ChevronRight size={14} />
+              </motion.div>
+            </Card3D>
+
+            {/* Subscriptions Summary */}
+            <Card3D delay={0.2}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ padding: 8, borderRadius: 10, background: colors.accent + '20' }}><Receipt size={18} color={colors.accent} /></div>
+                  <div>
+                    <h3 style={{ fontSize: 14, fontWeight: 600, color: colors.textPrimary, margin: 0 }}>Subscriptions</h3>
+                    <p style={{ fontSize: 11, color: colors.textMuted, margin: 0 }}>{subsStats?.active || subscriptions.length} active</p>
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <p style={{ fontSize: 18, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>₹{(subsStats?.monthlyTotal || 0).toLocaleString()}</p>
+                  <p style={{ fontSize: 10, color: colors.textMuted, margin: 0 }}>/month</p>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {subscriptions.slice(0, 3).map((sub, i) => <SubscriptionItem key={sub.id || i} sub={sub} colors={colors} now={now} />)}
+              </div>
+            </Card3D>
+          </motion.div>
+
+          {/* ROW 2: Charts */}
+          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: '20px' }}>
+            {/* Balance Trend */}
+            <Card3D delay={0.15}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary, margin: 0 }}>Balance & Expenses</h3>
+                  <p style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>Daily trend • Below ₹0 = Risk Zone</p>
+                </div>
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: colors.accent }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Balance</span></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: '#f43f5e' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Expenses</span></div>
+                </div>
+              </div>
               <ResponsiveContainer width="100%" height={200}>
                 <AreaChart data={balanceTrendData} margin={{ top: 5, right: 50, left: 0, bottom: 5 }}>
                   <defs>
-                    <linearGradient id="balGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={colors.accent} stopOpacity={0.4} />
-                      <stop offset="100%" stopColor={colors.accent} stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#f43f5e" stopOpacity={0.4} />
-                      <stop offset="100%" stopColor="#f43f5e" stopOpacity={0} />
-                    </linearGradient>
+                    <linearGradient id="balGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.accent} stopOpacity={0.4} /><stop offset="100%" stopColor={colors.accent} stopOpacity={0} /></linearGradient>
+                    <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f43f5e" stopOpacity={0.4} /><stop offset="100%" stopColor="#f43f5e" stopOpacity={0} /></linearGradient>
                   </defs>
-                  <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                    stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
+                  <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} />
                   <YAxis yAxisId="left" tickFormatter={formatINR} stroke="transparent" tick={{ fill: colors.textMuted, fontSize: 10 }} tickLine={false} width={55} />
                   <YAxis yAxisId="right" orientation="right" tickFormatter={formatINR} stroke="transparent" tick={{ fill: '#f43f5e', fontSize: 10 }} tickLine={false} width={50} />
-                  <Tooltip 
-                    formatter={(v: number | undefined, name: any) => [formatINRFull(v || 0), name === 'balance' ? 'Balance' : 'Expenses']}
-                    contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }}
-                    labelFormatter={(d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} />
+                  <Tooltip formatter={(v: number) => [formatINRFull(v || 0)]} contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px' }} />
                   <ReferenceLine yAxisId="left" y={0} stroke="#f43f5e" strokeDasharray="5 5" />
                   <Area yAxisId="left" type="monotone" dataKey="balance" stroke={colors.accent} strokeWidth={2} fill="url(#balGrad)" />
                   <Area yAxisId="right" type="monotone" dataKey="expenses" stroke="#f43f5e" strokeWidth={2} fill="url(#expGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
-            </motion.div>
-          </div>
-
-          {/* ROW 2: Spending Chart + Pie Chart */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '20px' }}>
-            {/* Customizable Spending Chart */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-              style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: '24px', ...chamferMd }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 600, color: colors.textPrimary }}>Daily Spending</h3>
-                  <p style={{ fontSize: '11px', color: colors.textMuted, marginTop: '2px' }}>
-                    Total: {formatINRFull(stats.totalExpenses)} • Avg: {formatINR(stats.avgDailySpend)}/day
-                  </p>
-                </div>
-                
-                <div style={{ display: 'flex', gap: '4px', padding: '3px', background: colors.glassOverlay, border: `1px solid ${colors.border}`, borderRadius: '8px' }}>
-                  {[
-                    { type: 'bar' as const, icon: BarChart3 },
-                    { type: 'line' as const, icon: LineChart },
-                    { type: 'area' as const, icon: AreaChartIcon }
-                  ].map(({ type, icon: Icon }) => (
-                    <motion.button key={type} onClick={() => setChartType(type)} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                      style={{ padding: '6px 10px', border: 'none', cursor: 'pointer', borderRadius: '6px',
-                        background: chartType === type ? colors.accent : 'transparent',
-                        color: chartType === type ? '#fff' : colors.textMuted }}>
-                      <Icon size={14} />
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
-              
-              <ResponsiveContainer width="100%" height={200}>
-                {renderSpendingChart()}
-              </ResponsiveContainer>
-            </motion.div>
+            </Card3D>
 
             {/* Pie Chart */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-              style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: '24px', ...chamferMd }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 600, color: colors.textPrimary, marginBottom: '16px' }}>Categories</h3>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <ResponsiveContainer width={130} height={130}>
+            <Card3D delay={0.2}>
+              <h3 style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary, marginBottom: 16 }}>Categories</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <ResponsiveContainer width={110} height={110}>
                   <PieChart>
-                    <Pie data={categoryData} cx="50%" cy="50%" innerRadius={35} outerRadius={60} paddingAngle={3} dataKey="value">
-                      {categoryData.map((entry, idx) => (
-                        <Cell key={idx} fill={entry.fill} />
-                      ))}
+                    <Pie data={categoryData} cx="50%" cy="50%" innerRadius={30} outerRadius={50} paddingAngle={3} dataKey="value" animationDuration={1500}>
+                      {categoryData.map((entry, idx) => <Cell key={idx} fill={entry.fill} />)}
                     </Pie>
-                    <Tooltip formatter={(v: number | undefined) => formatINRFull(v || 0)}
-                      contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px', fontSize: '12px' }} />
+                    <Tooltip formatter={(v: number) => formatINRFull(v || 0)} contentStyle={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: '8px', fontSize: '12px' }} />
                   </PieChart>
                 </ResponsiveContainer>
-                
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {categoryData.slice(0, 5).map((cat) => (
                     <div key={cat.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <div style={{ width: 6, height: 6, borderRadius: '2px', background: cat.fill }} />
-                        <span style={{ fontSize: '11px', color: colors.textSecondary }}>{cat.name}</span>
-                      </div>
-                      <span style={{ fontSize: '11px', fontWeight: 600, color: colors.textPrimary }}>{formatINR(cat.value)}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 6, height: 6, borderRadius: '2px', background: cat.fill }} /><span style={{ fontSize: 11, color: colors.textSecondary }}>{cat.name}</span></div>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: colors.textPrimary }}>{formatINR(cat.value)}</span>
                     </div>
                   ))}
                 </div>
               </div>
-            </motion.div>
-          </div>
-
-          {/* ROW 3: Full Width Stats */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '16px' }}>
-            
-            {[
-              { icon: Zap, label: 'Avg/Day', value: formatINR(stats.avgDailySpend), color: colors.accent },
-              { icon: Receipt, label: 'Transactions', value: stats.transactionCount.toString(), color: colors.accent },
-              { icon: TrendingUp, label: 'Income Txns', value: stats.incomeCount.toString(), color: '#10b981' },
-              { icon: TrendingDown, label: 'Expense Txns', value: stats.expenseCount.toString(), color: '#f43f5e' },
-              { icon: Sparkles, label: 'Savings Rate', value: `${stats.savingsRate.toFixed(0)}%`, color: stats.savingsRate >= 0 ? '#10b981' : '#f43f5e' },
-              { icon: Shield, label: 'Fraud Alerts', value: stats.fraudCount.toString(), color: stats.fraudCount > 0 ? '#f43f5e' : '#10b981' }
-            ].map((stat, idx) => (
-              <motion.div key={stat.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + idx * 0.05 }}
-                style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, padding: '16px', ...chamferSm }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <stat.icon size={14} color={stat.color} />
-                  <span style={{ fontSize: '11px', color: colors.textMuted }}>{stat.label}</span>
-                </div>
-                <p style={{ fontSize: '18px', fontWeight: 700, color: colors.textPrimary }}>{stat.value}</p>
-              </motion.div>
-            ))}
+            </Card3D>
           </motion.div>
-        </>
+
+          {/* ROW 3: Stats Grid */}
+          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '16px' }}>
+            <StatCard icon={Zap} label="Avg/Day" value={formatINR(stats.avgDailySpend)} color={colors.accent} delay={0.25} />
+            <StatCard icon={Receipt} label="Transactions" value={stats.transactionCount.toString()} color={colors.accent} delay={0.3} />
+            <StatCard icon={TrendingUp} label="Income Txns" value={stats.incomeCount.toString()} color="#10b981" delay={0.35} />
+            <StatCard icon={TrendingDown} label="Expense Txns" value={stats.expenseCount.toString()} color="#f43f5e" delay={0.4} />
+            <StatCard icon={Sparkles} label="Savings Rate" value={`${stats.savingsRate.toFixed(0)}%`} color={stats.savingsRate >= 0 ? '#10b981' : '#f43f5e'} delay={0.45} />
+            <StatCard icon={Shield} label="Fraud Alerts" value={stats.fraudCount.toString()} color={stats.fraudCount > 0 ? '#f43f5e' : '#10b981'} delay={0.5} />
+          </motion.div>
+
+        </motion.div>
       )}
 
       <style>{`

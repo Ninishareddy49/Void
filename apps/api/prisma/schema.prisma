@@ -25,16 +25,56 @@ model User {
   updatedAt     DateTime  @updatedAt
 
   // Relations
-  transactions  Transaction[]
-  creditScores  CreditScore[]
-  subscriptions Subscription[]
-  portfolios    Portfolio[]
-  alerts        Alert[]
-  fraudRules    FraudRule[]
-  auditLogs     AuditLog[]
-  chatSessions  ChatSession[]
+  transactions     Transaction[]
+  creditScores     CreditScore[]
+  subscriptions    Subscription[]
+  portfolios       Portfolio[]
+  alerts           Alert[]
+  fraudRules       FraudRule[]
+  auditLogs        AuditLog[]
+  chatSessions     ChatSession[]
+  newsPreferences  UserNewsPreference[]
+  newsInteractions NewsInteraction[]
 
   @@map("users")
+}
+
+// ============================================
+// NEWS PERSONALIZATION
+// ============================================
+
+model UserNewsPreference {
+  id          String   @id @default(uuid())
+  userId      String
+  category    String   // markets, crypto, tech, economy, startups, world, opinion
+  weight      Float    @default(1.0)  // Interest weight (0.1-5.0)
+  clicks      Int      @default(0)    // Click count
+  views       Int      @default(0)    // View count  
+  lastViewed  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, category])
+  @@index([userId])
+  @@map("user_news_preferences")
+}
+
+model NewsInteraction {
+  id          String   @id @default(uuid())
+  userId      String
+  articleId   String
+  articleUrl  String?
+  action      String   // "click", "bookmark", "share"
+  category    String
+  createdAt   DateTime @default(now())
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([userId, category])
+  @@map("news_interactions")
 }
 
 // ============================================

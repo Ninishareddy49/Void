@@ -3,11 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
-  TrendingUp,
   Shield,
-  CreditCard,
   PiggyBank,
-  Receipt,
   Settings,
   HelpCircle,
   Sparkles,
@@ -28,16 +25,13 @@ const navigationItems = [
     section: 'Overview',
     items: [
       { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-      { icon: TrendingUp, label: 'Analytics', path: '/dashboard/analytics' },
     ]
   },
   {
     section: 'Financial',
     items: [
       { icon: Shield, label: 'Fraud Alerts', path: '/dashboard/fraud' },
-      { icon: CreditCard, label: 'Credit Score', path: '/dashboard/credit' },
       { icon: PiggyBank, label: 'Investments', path: '/dashboard/investments' },
-      { icon: Receipt, label: 'Subscriptions', path: '/dashboard/subscriptions' },
     ]
   },
   {

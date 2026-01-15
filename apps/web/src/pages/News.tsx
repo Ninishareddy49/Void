@@ -48,6 +48,7 @@ import {
   Award
 } from 'lucide-react'
 import { useTheme, type ThemeColors } from '../context/ThemeContext'
+import { useAuth } from '../context/AuthContext'
 
 // Types
 interface NewsArticle {
@@ -583,12 +584,14 @@ function NewsCard({
   featured = false,
   compact = false,
   onBookmark,
+  onArticleClick,
 }: { 
   article: NewsArticle
   colors: ThemeColors
   featured?: boolean
   compact?: boolean
   onBookmark?: (id: string) => void
+  onArticleClick?: (article: NewsArticle) => void
 }) {
   const [isHovered, setIsHovered] = useState(false)
   const [isBookmarked, setIsBookmarked] = useState(false)
@@ -610,7 +613,10 @@ function NewsCard({
     return (
       <motion.article
         whileHover={{ x: 4 }}
-        onClick={() => window.open(article.url, '_blank')}
+        onClick={() => {
+          onArticleClick?.(article)
+          window.open(article.url, '_blank')
+        }}
         style={{
           display: 'flex',
           gap: '12px',
@@ -675,7 +681,10 @@ function NewsCard({
         boxShadow: isHovered ? `0 12px 40px ${colors.accentGlow}` : 'none',
         borderColor: isHovered ? `${colors.accent}50` : colors.border,
       }}
-      onClick={() => window.open(article.url, '_blank')}
+      onClick={() => {
+        onArticleClick?.(article)
+        window.open(article.url, '_blank')
+      }}
     >
       {/* Image */}
       {article.urlToImage && (
@@ -1117,6 +1126,7 @@ function NewsletterWidget({ colors }: { colors: ThemeColors }) {
 // Main News Page Component
 export default function News() {
   const { colors } = useTheme()
+  const { user } = useAuth()
   const [activeCategory, setActiveCategory] = useState('foryou')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [news, setNews] = useState<NewsArticle[]>([])
@@ -1133,15 +1143,17 @@ export default function News() {
     // Reset breaking news when fetching new category
     setBreakingNews([])
     try {
+      // Include userId for personalized "For You" feed
+      const userParam = user?.id ? `&userId=${user.id}` : ''
       const [newsRes, trendingRes] = await Promise.all([
-        fetch(`${API_URL}/api/news?category=${activeCategory}`),
+        fetch(`${API_URL}/api/news?category=${activeCategory}${userParam}`),
         fetch(`${API_URL}/api/news/trending`),
       ])
       
       const newsData = await newsRes.json()
       const trendingData = await trendingRes.json()
       
-      // Enhance news with additional mock data
+      // Enhance news with additional data
       const enhancedNews = (newsData.data || []).map((article: NewsArticle, idx: number) => ({
         ...article,
         readTime: Math.floor(Math.random() * 8) + 2,
@@ -1160,11 +1172,33 @@ export default function News() {
     } finally {
       setLoading(false)
     }
-  }, [activeCategory, API_URL])
+  }, [activeCategory, API_URL, user?.id])
   
   useEffect(() => {
     fetchNews()
   }, [fetchNews])
+  
+  // Track article click for personalization
+  const handleArticleClick = useCallback(async (article: NewsArticle) => {
+    if (!user?.id) return
+    
+    try {
+      await fetch(`${API_URL}/api/news/track`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          articleId: article.id,
+          articleUrl: article.url,
+          action: 'click',
+          category: article.category,
+        }),
+      })
+      console.log(`Tracked click for category: ${article.category}`)
+    } catch (err) {
+      console.error('Failed to track click:', err)
+    }
+  }, [API_URL, user?.id])
   
   const handleBookmark = (id: string) => {
     console.log('Bookmark:', id)
@@ -1429,6 +1463,7 @@ export default function News() {
                       colors={colors} 
                       featured 
                       onBookmark={handleBookmark}
+                      onArticleClick={handleArticleClick}
                     />
                   </div>
                 )}
@@ -1440,6 +1475,7 @@ export default function News() {
                     article={article} 
                     colors={colors} 
                     onBookmark={handleBookmark}
+                    onArticleClick={handleArticleClick}
                   />
                 ))}
               </div>
@@ -1490,6 +1526,7 @@ export default function News() {
                       article={article} 
                       colors={colors} 
                       onBookmark={handleBookmark}
+                      onArticleClick={handleArticleClick}
                     />
                   </motion.div>
                 ))}
