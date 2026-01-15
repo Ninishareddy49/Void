@@ -20,6 +20,8 @@ allowed_origins = [
     "http://localhost:3001",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
+    "https://visnova-web.onrender.com",
+    "https://visnova-api.onrender.com",
 ]
 
 # Add production URLs from environment
