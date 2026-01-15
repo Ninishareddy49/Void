@@ -31,9 +31,13 @@ app.use(cors({
     'http://localhost:5173',
     'http://127.0.0.1:3000',
     'http://127.0.0.1:5173',
+    'https://visnova-web.onrender.com',
+    'https://visnova-api.onrender.com',
     process.env.FRONTEND_URL || ''
   ].filter(Boolean),
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }))
 app.use(express.json())
 
