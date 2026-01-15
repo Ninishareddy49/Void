@@ -7,7 +7,7 @@ const chamferSm = {
 }
 
 export function Header() {
-  const { colors, theme, toggleTheme } = useTheme()
+  const { colors, isDark, toggleTheme } = useTheme()
 
   return (
     <motion.header
@@ -60,9 +60,9 @@ export function Header() {
             color: colors.textSecondary, cursor: 'pointer',
             ...chamferSm
           }}
-          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
         >
-          {theme === 'dark' ? <Sun style={{ width: 20, height: 20 }} /> : <Moon style={{ width: 20, height: 20 }} />}
+          {isDark ? <Sun style={{ width: 20, height: 20 }} /> : <Moon style={{ width: 20, height: 20 }} />}
         </button>
 
         {/* Notifications */}
@@ -85,7 +85,7 @@ export function Header() {
         <button style={{
           display: 'flex', alignItems: 'center', gap: '10px',
           height: '48px', padding: '0 24px',
-          background: `linear-gradient(135deg, ${colors.accent}, ${theme === 'dark' ? '#0891b2' : '#0e7490'})`,
+          background: `linear-gradient(135deg, ${colors.accent}, ${isDark ? '#0891b2' : '#0e7490'})`,
           border: 'none', color: 'white', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
           ...chamferSm
         }}>
@@ -96,3 +96,4 @@ export function Header() {
     </motion.header>
   )
 }
+

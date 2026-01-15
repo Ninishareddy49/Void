@@ -40,9 +40,8 @@ const CATEGORY_COLORS: Record<string, string> = {
 }
 
 export default function Analytics() {
-  const { colors, theme } = useTheme()
+  const { colors, isDark } = useTheme()
   const { user } = useAuth()
-  const isDark = theme === 'dark'
 
   const [loading, setLoading] = useState(true)
   const [monthlyTrend, setMonthlyTrend] = useState<MonthlyTrend[]>([])

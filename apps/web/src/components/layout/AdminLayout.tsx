@@ -4,13 +4,13 @@ import { Header } from './Header'
 import { useTheme } from '../../context/ThemeContext'
 
 export function AdminLayout() {
-  const { colors, theme } = useTheme()
+  const { colors, isDark } = useTheme()
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: colors.bgPrimary }}>
       {/* Background ambient glow - Red/Rose for Admin */}
       <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
-        {theme === 'dark' ? (
+        {isDark ? (
           <>
             <div style={{
               position: 'absolute', top: 0, right: 0, width: '60%', height: '60%',

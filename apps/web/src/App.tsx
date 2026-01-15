@@ -19,6 +19,7 @@ import MoneyFlow from './pages/MoneyFlow'
 import WhatIf from './pages/WhatIf'
 import AIChat from './pages/AIChat'
 import Settings from './pages/Settings'
+import News from './pages/News'
 import { Loader2 } from 'lucide-react'
 
 // Protected Route Component
@@ -79,6 +80,7 @@ function App() {
                 <Route path="money-flow" element={<MoneyFlow />} />
                 <Route path="what-if" element={<WhatIf />} />
                 <Route path="ai-chat" element={<AIChat />} />
+                <Route path="news" element={<News />} />
                 <Route path="settings" element={<Settings />} />
               </Route>
             </Route>

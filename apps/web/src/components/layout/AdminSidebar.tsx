@@ -49,7 +49,7 @@ const navigationItems: { section: string; items: NavigationItem[] }[] = [
 
 export function AdminSidebar() {
   const location = useLocation()
-  const { colors, theme } = useTheme()
+  const { colors, isDark } = useTheme()
   const { logout } = useAuth()
 
   // Use a distinct accent color for Admin (e.g., Red/Pink/Rose)
@@ -72,7 +72,7 @@ export function AdminSidebar() {
           <div style={{
             width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center',
             background: `linear-gradient(135deg, ${adminColors.accentLight}, ${adminColors.accent})`,
-            boxShadow: theme === 'dark' ? `0 8px 24px ${adminColors.accentGlow}` : 'none',
+            boxShadow: isDark ? `0 8px 24px ${adminColors.accentGlow}` : 'none',
             clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)'
           }}>
             <ShieldAlert style={{ width: 24, height: 24, color: 'white' }} />
@@ -152,7 +152,7 @@ export function AdminSidebar() {
             width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center',
             background: `linear-gradient(135deg, ${adminColors.accentLight}, ${adminColors.accent})`,
             color: 'white', fontWeight: 700, fontSize: '16px',
-            boxShadow: theme === 'dark' ? `0 4px 16px ${adminColors.accentGlow}` : 'none',
+            boxShadow: isDark ? `0 4px 16px ${adminColors.accentGlow}` : 'none',
             clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)'
           }}>
             A
