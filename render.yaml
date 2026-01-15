@@ -1,5 +1,5 @@
 # Visnova 2.0 - Render Blueprint
-# This file defines all services for deployment
+# All services + PostgreSQL database
 
 services:
   # ============================================
@@ -28,13 +28,12 @@ services:
   - type: web
     name: visnova-api
     runtime: node
+    plan: free
     buildCommand: cd apps/api && npm install && npx prisma generate && npm run build
     startCommand: cd apps/api && npm run start
     envVars:
       - key: NODE_ENV
         value: production
-      - key: API_PORT
-        value: 3001
       - key: DATABASE_URL
         fromDatabase:
           name: visnova-db
@@ -56,6 +55,11 @@ services:
           name: visnova-ml
           type: web
           envVarKey: RENDER_EXTERNAL_URL
+      - key: FRONTEND_URL
+        fromService:
+          name: visnova-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
 
   # ============================================
   # ML Service - Python/FastAPI
@@ -63,16 +67,25 @@ services:
   - type: web
     name: visnova-ml
     runtime: python
+    plan: free
     buildCommand: cd services/ml && pip install -r requirements.txt
     startCommand: cd services/ml && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION
         value: "3.11"
-      - key: PORT
-        value: 8000
+      - key: FRONTEND_URL
+        fromService:
+          name: visnova-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: API_URL
+        fromService:
+          name: visnova-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
 
 # ============================================
-# Database - PostgreSQL
+# Database - PostgreSQL (Free Tier)
 # ============================================
 databases:
   - name: visnova-db
