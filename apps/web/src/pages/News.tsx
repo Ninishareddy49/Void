@@ -1130,15 +1130,15 @@ export default function News() {
   
   const fetchNews = useCallback(async () => {
     setLoading(true)
+    // Reset breaking news when fetching new category
+    setBreakingNews([])
     try {
-      const [newsRes, breakingRes, trendingRes] = await Promise.all([
+      const [newsRes, trendingRes] = await Promise.all([
         fetch(`${API_URL}/api/news?category=${activeCategory}`),
-        fetch(`${API_URL}/api/news/breaking`),
         fetch(`${API_URL}/api/news/trending`),
       ])
       
       const newsData = await newsRes.json()
-      const breakingData = await breakingRes.json()
       const trendingData = await trendingRes.json()
       
       // Enhance news with additional mock data
@@ -1152,7 +1152,8 @@ export default function News() {
       }))
       
       setNews(enhancedNews)
-      setBreakingNews(breakingData.data || [])
+      // Use first 3 articles from current category as breaking news
+      setBreakingNews(enhancedNews.slice(0, 3).map((a: NewsArticle) => ({ ...a, isBreaking: true })))
       setTrendingTopics(trendingData.data || [])
     } catch (err) {
       console.error('Failed to fetch news:', err)
@@ -1169,10 +1170,10 @@ export default function News() {
     console.log('Bookmark:', id)
   }
   
-  // Filter news
-  const featuredNews = news.slice(0, 1)
-  const secondaryNews = news.slice(1, 3)
-  const regularNews = news.slice(3)
+  // Filter news - skip breaking news articles to avoid duplication
+  const featuredNews = news.slice(3, 4)
+  const secondaryNews = news.slice(4, 6)
+  const regularNews = news.slice(6)
   
   return (
     <div style={{ marginLeft: '-40px', marginRight: '-40px', marginTop: '-40px' }}>
