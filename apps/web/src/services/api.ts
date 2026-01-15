@@ -2,8 +2,8 @@
  * API Service - Connects frontend to backend & ML services
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001'
-const ML_BASE = import.meta.env.VITE_ML_URL || 'http://localhost:8000'
+export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+export const ML_BASE = import.meta.env.VITE_ML_URL || 'http://localhost:8000'
 
 // ============================================
 // TYPES

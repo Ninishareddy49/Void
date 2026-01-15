@@ -1,0 +1,81 @@
+# Visnova 2.0 - Render Blueprint
+# This file defines all services for deployment
+
+services:
+  # ============================================
+  # Frontend - React/Vite Static Site
+  # ============================================
+  - type: web
+    name: visnova-web
+    runtime: static
+    buildCommand: cd apps/web && npm install && npm run build
+    staticPublishPath: apps/web/dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          name: visnova-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: VITE_ML_URL
+        fromService:
+          name: visnova-ml
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  # ============================================
+  # Backend - Node.js/Express API
+  # ============================================
+  - type: web
+    name: visnova-api
+    runtime: node
+    buildCommand: cd apps/api && npm install && npx prisma generate && npm run build
+    startCommand: cd apps/api && npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: 3001
+      - key: DATABASE_URL
+        fromDatabase:
+          name: visnova-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: ML_SERVICE_URL
+        fromService:
+          name: visnova-ml
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  # ============================================
+  # ML Service - Python/FastAPI
+  # ============================================
+  - type: web
+    name: visnova-ml
+    runtime: python
+    buildCommand: cd services/ml && pip install -r requirements.txt
+    startCommand: cd services/ml && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: PORT
+        value: 8000
+
+# ============================================
+# Database - PostgreSQL
+# ============================================
+databases:
+  - name: visnova-db
+    plan: free
+    databaseName: visnova
+    user: visnova_user

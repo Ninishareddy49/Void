@@ -15,7 +15,9 @@ import {
   LogOut,
   MessageCircle,
   ChevronDown,
-  Plus
+  Plus,
+  Droplets,
+  Clock
 } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
@@ -35,6 +37,13 @@ const navigationItems = [
       { icon: CreditCard, label: 'Credit Score', path: '/dashboard/credit' },
       { icon: PiggyBank, label: 'Investments', path: '/dashboard/investments' },
       { icon: Receipt, label: 'Subscriptions', path: '/dashboard/subscriptions' },
+    ]
+  },
+  {
+    section: 'Insights',
+    items: [
+      { icon: Droplets, label: 'Money Flow', path: '/dashboard/money-flow' },
+      { icon: Clock, label: 'What-If Machine', path: '/dashboard/what-if' },
     ]
   }
 ]
@@ -60,7 +69,7 @@ export function Sidebar() {
 
   const fetchSessions = async () => {
     try {
-      const response = await fetch(`http://localhost:3001/api/chat/sessions?userId=${user?.id}`)
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/chat/sessions?userId=${user?.id}`)
       if (response.ok) {
         const data = await response.json()
         setSessions(data)

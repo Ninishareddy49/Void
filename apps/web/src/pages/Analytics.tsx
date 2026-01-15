@@ -54,7 +54,7 @@ export default function Analytics() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const response = await fetch(`http://localhost:3001/api/analytics?userId=${user.id}`)
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/analytics?userId=${user.id}`)
       const data = await response.json()
       setMonthlyTrend(data.monthlyTrend || [])
       setCategoryBreakdown(data.categoryBreakdown || [])

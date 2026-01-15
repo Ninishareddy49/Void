@@ -126,7 +126,7 @@ const fetchStockHistory = async (symbol: string, range: string, signal?: AbortSi
   
   for (const sym of symbolsToTry) {
      try {
-       const response = await fetch(`http://localhost:3001/api/stocks/history?symbol=${sym}&range=${range}`, { signal })
+       const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/stocks/history?symbol=${sym}&range=${range}`, { signal })
        if (!response.ok) continue
        
        const data = await response.json()
@@ -207,12 +207,13 @@ export default function Investments() {
   const [predictionDays, setPredictionDays] = useState(7)
   const [predictions, setPredictions] = useState<PredictionData[]>([])
   const [predictionLoading, setPredictionLoading] = useState(false)
+  const [predictionStock, setPredictionStock] = useState<WatchStock | null>(null)
 
   const fetchData = useCallback(async () => {
     if (!user?.id) return
     setLoading(true)
     try {
-      const response = await fetch(`http://localhost:3001/api/investments?userId=${user.id}`)
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/investments?userId=${user.id}`)
       const data = await response.json()
       const portfolioData = data.portfolios || []
       setPortfolios(portfolioData)
@@ -302,38 +303,65 @@ export default function Investments() {
     }, 1000)
   }
 
-  const handleGetPrediction = () => {
+  const handleGetPrediction = async () => {
+    // Use selected prediction stock or fall back to current chart stock
+    const stockToPredict = predictionStock || (currentChartStock ? {
+      symbol: currentChartStock.symbol,
+      name: currentChartStock.name,
+      price: currentChartStock.currentPrice,
+      assetType: currentChartStock.assetType
+    } : null)
+    
+    if (!stockToPredict) {
+      console.error('No stock selected for prediction')
+      return
+    }
+    
     setPredictionLoading(true)
-    const currentStock = currentChartStock
-    if (currentStock && stockHistory.length > 0) {
-      setTimeout(() => {
-        // Generate predictions and merge with existing chart
-        const preds = generatePredictions(currentStock.currentPrice, predictionDays)
-        
-        // Create new chart data with predictions appended
-        const historicalData = stockHistory.map(d => ({ ...d, predicted: null as number | null }))
-        const predictionData = preds.map((p) => {
-          const futureDate = new Date()
-          futureDate.setDate(futureDate.getDate() + p.day)
-          return {
-            date: futureDate.toLocaleDateString('en', { month: 'short', day: 'numeric' }),
-            price: null as number | null,
-            predicted: p.price,
-            fullDate: futureDate.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) + ' (Predicted)'
-          }
-        })
-        
-        // Add connection point (last historical becomes first prediction)
-        if (historicalData.length > 0) {
-          historicalData[historicalData.length - 1].predicted = historicalData[historicalData.length - 1].price
+    
+    try {
+      // Fetch historical data for the stock if we don't have it
+      let historyData = stockHistory
+      if (chartStock !== stockToPredict.symbol || stockHistory.length === 0) {
+        historyData = await fetchStockHistory(stockToPredict.symbol, '1M')
+      }
+      
+      // Get the current price from history or stock data
+      const currentPrice = historyData.length > 0 && historyData[historyData.length - 1].price
+        ? historyData[historyData.length - 1].price
+        : stockToPredict.price
+      
+      // Generate predictions
+      const preds = generatePredictions(currentPrice, predictionDays)
+      
+      // Create new chart data with predictions appended
+      const historicalData = historyData.map(d => ({ ...d, predicted: null as number | null }))
+      const predictionData = preds.map((p) => {
+        const futureDate = new Date()
+        futureDate.setDate(futureDate.getDate() + p.day)
+        return {
+          date: futureDate.toLocaleDateString('en', { month: 'short', day: 'numeric' }),
+          price: null as number | null,
+          predicted: p.price,
+          fullDate: futureDate.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) + ' (Predicted)'
         }
-        
-        setStockHistory([...historicalData, ...predictionData])
-        setPredictions(preds)
-        setShowPrediction(true)
-        setPredictionLoading(false)
-        setPredictionModal(false)
-      }, 1500)
+      })
+      
+      // Add connection point (last historical becomes first prediction)
+      if (historicalData.length > 0) {
+        historicalData[historicalData.length - 1].predicted = historicalData[historicalData.length - 1].price
+      }
+      
+      // Update chart stock to match prediction stock
+      setChartStock(stockToPredict.symbol)
+      setStockHistory([...historicalData, ...predictionData])
+      setPredictions(preds)
+      setShowPrediction(true)
+      setPredictionModal(false)
+    } catch (error) {
+      console.error('Prediction failed:', error)
+    } finally {
+      setPredictionLoading(false)
     }
   }
 
@@ -520,9 +548,9 @@ export default function Investments() {
                     </h2>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <span style={{ fontSize: 28, fontWeight: 700, color: colors.textPrimary }}>
-                        ₹{stockHistory.length > 0 
-                          ? stockHistory[stockHistory.length - 1].price.toLocaleString('en-IN', { maximumFractionDigits: 2 }) 
-                          : (currentChartStock.currentPrice || currentChartStock.price).toLocaleString('en-IN')}
+                        ₹{stockHistory.length > 0 && stockHistory[stockHistory.length - 1].price != null
+                          ? stockHistory[stockHistory.length - 1].price!.toLocaleString('en-IN', { maximumFractionDigits: 2 }) 
+                          : ((currentChartStock?.currentPrice ?? currentChartStock?.price) || 0).toLocaleString('en-IN')}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         {priceChange >= 0 ? <ArrowUpRight size={16} color="#10b981" /> : <ArrowDownRight size={16} color="#ef4444" />}
@@ -716,6 +744,57 @@ export default function Investments() {
                 <button onClick={() => setPredictionModal(false)} style={{ background: 'none', border: 'none', color: colors.textMuted, cursor: 'pointer' }}><X size={20} /></button>
               </div>
 
+              {/* Stock Selector */}
+              <div style={{ marginBottom: 20 }}>
+                <p style={{ fontSize: 13, color: colors.textMuted, marginBottom: 10 }}>Select Stock</p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, maxHeight: 180, overflowY: 'auto', padding: 4 }}>
+                  {POPULAR_STOCKS.map(stock => {
+                    const isSelected = predictionStock?.symbol === stock.symbol || 
+                      (!predictionStock && currentChartStock?.symbol === stock.symbol)
+                    return (
+                      <button
+                        key={stock.symbol}
+                        onClick={() => setPredictionStock(stock)}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: isSelected ? `2px solid #8b5cf6` : `1px solid ${colors.border}`,
+                          background: isSelected ? 'rgba(139, 92, 246, 0.15)' : 'transparent',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8
+                        }}
+                      >
+                        <div style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 6,
+                          background: stock.assetType === 'CRYPTO' ? '#8b5cf640' : '#3b82f640',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: stock.assetType === 'CRYPTO' ? '#8b5cf6' : '#3b82f6'
+                        }}>
+                          {stock.symbol.substring(0, 2)}
+                        </div>
+                        <div>
+                          <p style={{ fontSize: 12, fontWeight: 600, color: isSelected ? '#8b5cf6' : colors.textPrimary, margin: 0 }}>
+                            {stock.symbol}
+                          </p>
+                          <p style={{ fontSize: 10, color: colors.textMuted, margin: 0 }}>
+                            ₹{stock.price.toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
               {/* Days Selector */}
               <div style={{ marginBottom: 20 }}>
                 <p style={{ fontSize: 13, color: colors.textMuted, marginBottom: 10 }}>Prediction Period</p>
@@ -729,7 +808,7 @@ export default function Investments() {
               </div>
 
               {/* Get Prediction Button */}
-              <button onClick={handleGetPrediction} disabled={predictionLoading || !currentChartStock} style={{ width: '100%', padding: '14px', background: 'linear-gradient(135deg, #8b5cf6, #ec4899)', border: 'none', borderRadius: 12, color: 'white', fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 20 }}>
+              <button onClick={handleGetPrediction} disabled={predictionLoading || (!predictionStock && !currentChartStock)} style={{ width: '100%', padding: '14px', background: (predictionLoading || (!predictionStock && !currentChartStock)) ? colors.textMuted : 'linear-gradient(135deg, #8b5cf6, #ec4899)', border: 'none', borderRadius: 12, color: 'white', fontWeight: 600, fontSize: 14, cursor: (predictionLoading || (!predictionStock && !currentChartStock)) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 20, opacity: (predictionLoading || (!predictionStock && !currentChartStock)) ? 0.6 : 1 }}>
                 {predictionLoading ? <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} /> : <Zap size={18} />}
                 {predictionLoading ? 'Analyzing...' : 'Generate Prediction'}
               </button>

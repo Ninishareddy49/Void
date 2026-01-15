@@ -15,6 +15,8 @@ import CreditScore from './pages/CreditScore'
 import Investments from './pages/Investments'
 import Subscriptions from './pages/Subscriptions'
 import Analytics from './pages/Analytics'
+import MoneyFlow from './pages/MoneyFlow'
+import WhatIf from './pages/WhatIf'
 import AIChat from './pages/AIChat'
 import Settings from './pages/Settings'
 import { Loader2 } from 'lucide-react'
@@ -74,7 +76,8 @@ function App() {
                 <Route path="investments" element={<Investments />} />
                 <Route path="subscriptions" element={<Subscriptions />} />
                 <Route path="analytics" element={<Analytics />} />
-                <Route path="analytics" element={<Analytics />} />
+                <Route path="money-flow" element={<MoneyFlow />} />
+                <Route path="what-if" element={<WhatIf />} />
                 <Route path="ai-chat" element={<AIChat />} />
                 <Route path="settings" element={<Settings />} />
               </Route>
