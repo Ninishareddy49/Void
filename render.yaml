@@ -1,5 +1,5 @@
-# Visnova 2.0 - Render Blueprint
-# All services + PostgreSQL database
+# Visnova 2.0 - Render Services (No Payment Required)
+# Uses external Neon database
 
 services:
   # ============================================
@@ -8,19 +8,14 @@ services:
   - type: web
     name: visnova-web
     runtime: static
+    plan: free
     buildCommand: cd apps/web && npm install && npm run build
     staticPublishPath: apps/web/dist
     envVars:
       - key: VITE_API_URL
-        fromService:
-          name: visnova-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        value: https://visnova-api.onrender.com
       - key: VITE_ML_URL
-        fromService:
-          name: visnova-ml
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        value: https://visnova-ml.onrender.com
 
   # ============================================
   # Backend - Node.js/Express API
@@ -35,31 +30,15 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: visnova-db
-          property: connectionString
+        sync: false # Set manually from Neon
       - key: JWT_SECRET
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
       - key: ML_SERVICE_URL
-        fromService:
-          name: visnova-ml
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        value: https://visnova-ml.onrender.com
       - key: FRONTEND_URL
-        fromService:
-          name: visnova-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        value: https://visnova-web.onrender.com
 
   # ============================================
   # ML Service - Python/FastAPI
@@ -74,21 +53,7 @@ services:
       - key: PYTHON_VERSION
         value: "3.11"
       - key: FRONTEND_URL
-        fromService:
-          name: visnova-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        value: https://visnova-web.onrender.com
       - key: API_URL
-        fromService:
-          name: visnova-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-
-# ============================================
-# Database - PostgreSQL (Free Tier)
-# ============================================
-databases:
-  - name: visnova-db
-    plan: free
-    databaseName: visnova
-    user: visnova_user
+        value: https://visnova-api.onrender.com
+# NO DATABASE - Use Neon (neon.tech) for free PostgreSQL

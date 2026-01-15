@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Shield, Zap, Globe, Activity, Lock, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Shield, Zap, Lock, AlertTriangle, CheckCircle2, Plus, Trash2, Save, X, Clock, DollarSign, MapPin } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
@@ -7,7 +7,7 @@ import api from '../../services/api'
 
 // We reuse the filename RuleBuilder.tsx but this is now "Defense Strategy"
 export function RuleBuilder() {
-  const { colors, theme } = useTheme()
+  const { colors } = useTheme()
   const { user } = useAuth()
   
   const [velocityEnabled, setVelocityEnabled] = useState(false)

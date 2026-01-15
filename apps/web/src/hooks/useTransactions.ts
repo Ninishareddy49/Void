@@ -2,7 +2,8 @@
  * useTransactions - Hook for managing transaction data
  */
 import { useState, useCallback } from 'react'
-import { api, Transaction, GeneratorConfig, GeneratorResponse, TransactionStats } from '../services/api'
+import { api } from '../services/api'
+import type { Transaction, GeneratorConfig, GeneratorResponse, TransactionStats } from '../services/api'
 
 interface UseTransactionsState {
   transactions: Transaction[]
