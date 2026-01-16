@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useTheme, THEMES, type ThemeName } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
+import { useIsMobile } from '../hooks/useMediaQuery'
 
 const TABS = [
   { id: 'general', label: 'General', icon: User },
@@ -117,6 +118,7 @@ function ThemePreview({ themeColors, isSelected }: { themeColors: any; isSelecte
 export default function Settings() {
   const { colors, themeName, setTheme, theme, accentColor, setAccentColor } = useTheme()
   const { user } = useAuth()
+  const isMobile = useIsMobile()
   const [activeTab, setActiveTab] = useState('general')
   const [isSaving, setIsSaving] = useState(false)
   const [showSaveMessage, setShowSaveMessage] = useState(false)
@@ -156,7 +158,7 @@ export default function Settings() {
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
             <h2 style={{ fontSize: '20px', fontWeight: 600, color: colors.textPrimary, marginBottom: '24px' }}>Profile Settings</h2>
             
-            <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', gap: isMobile ? '16px' : '32px', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row' }}>
               {/* Avatar Section */}
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
                 <div style={{ 
@@ -584,13 +586,13 @@ export default function Settings() {
   }
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', gap: '40px', minHeight: '80vh' }}>
+    <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? '16px' : '40px', minHeight: isMobile ? 'auto' : '80vh' }}>
       {/* Sidebar Navigation */}
-      <div style={{ width: '260px', flexShrink: 0 }}>
-        <h1 style={{ fontSize: '28px', fontWeight: 700, color: colors.textPrimary, marginBottom: '8px' }}>Settings</h1>
-        <p style={{ fontSize: '14px', color: colors.textMuted, marginBottom: '32px' }}>Manage your preferences</p>
+      <div style={{ width: isMobile ? '100%' : '260px', flexShrink: 0 }}>
+        <h1 style={{ fontSize: isMobile ? '24px' : '28px', fontWeight: 700, color: colors.textPrimary, marginBottom: '8px' }}>Settings</h1>
+        {!isMobile && <p style={{ fontSize: '14px', color: colors.textMuted, marginBottom: '32px' }}>Manage your preferences</p>}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ display: 'flex', flexDirection: isMobile ? 'row' : 'column', gap: '6px', overflowX: isMobile ? 'auto' : 'visible', paddingBottom: isMobile ? '8px' : '0', marginBottom: isMobile ? '0' : '0' }}>
           {TABS.map((tab) => (
             <motion.button
               key={tab.id}
@@ -626,13 +628,13 @@ export default function Settings() {
       </div>
 
       {/* Main Content Area */}
-      <div style={{ flex: 1, paddingTop: '20px' }}>
+      <div style={{ flex: 1, paddingTop: isMobile ? '0' : '20px' }}>
         <div style={{ 
           background: colors.bgCard, 
           border: `1px solid ${colors.border}`, 
-          borderRadius: '20px', 
-          padding: '36px 40px', 
-          minHeight: '600px'
+          borderRadius: isMobile ? '12px' : '20px', 
+          padding: isMobile ? '20px' : '36px 40px', 
+          minHeight: isMobile ? 'auto' : '600px'
         }}>
           {renderContent()}
         </div>

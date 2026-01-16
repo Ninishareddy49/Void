@@ -49,6 +49,7 @@ import {
 } from 'lucide-react'
 import { useTheme, type ThemeColors } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
+import { useIsMobile, useIsTablet } from '../hooks/useMediaQuery'
 
 // Types
 interface NewsArticle {
@@ -1127,6 +1128,8 @@ function NewsletterWidget({ colors }: { colors: ThemeColors }) {
 export default function News() {
   const { colors } = useTheme()
   const { user } = useAuth()
+  const isMobile = useIsMobile()
+  const isTablet = useIsTablet()
   const [activeCategory, setActiveCategory] = useState('foryou')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [news, setNews] = useState<NewsArticle[]>([])
@@ -1224,12 +1227,12 @@ export default function News() {
         }}>
           <div>
             <h1 style={{ 
-              fontSize: '32px', 
+              fontSize: isMobile ? '22px' : '32px', 
               fontWeight: 700, 
               color: colors.textPrimary,
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              gap: isMobile ? '8px' : '12px',
             }}>
               <Newspaper size={32} color={colors.accent} />
               News Hub
@@ -1451,8 +1454,8 @@ export default function News() {
               {/* Featured Grid */}
               <div style={{ 
                 display: 'grid', 
-                gridTemplateColumns: '1.5fr 1fr', 
-                gap: '16px',
+                gridTemplateColumns: isMobile ? '1fr' : '1.5fr 1fr', 
+                gap: isMobile ? '12px' : '16px',
                 marginBottom: '24px',
               }}>
                 {/* Main Featured */}
@@ -1512,8 +1515,8 @@ export default function News() {
               {/* Regular News Grid */}
               <div style={{ 
                 display: 'grid', 
-                gridTemplateColumns: viewMode === 'grid' ? 'repeat(3, 1fr)' : '1fr', 
-                gap: '16px' 
+                gridTemplateColumns: viewMode === 'grid' ? (isMobile ? '1fr' : isTablet ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)') : '1fr', 
+                gap: isMobile ? '12px' : '16px' 
               }}>
                 {regularNews.map((article, idx) => (
                   <motion.div

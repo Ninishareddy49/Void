@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { api, type Transaction } from '../services/api'
 import { useAuth } from '../context/AuthContext'
+import { useIsMobile, useIsTablet } from '../hooks/useMediaQuery'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, ReferenceLine
 } from 'recharts'
@@ -209,6 +210,8 @@ interface ApiTransaction {
 export function Dashboard() {
   const { colors } = useTheme()
   const { user } = useAuth()
+  const isMobile = useIsMobile()
+  const isTablet = useIsTablet()
   const [allTransactions, setAllTransactions] = useState<Transaction[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isGenerating, setIsGenerating] = useState(false)
@@ -343,33 +346,33 @@ export function Dashboard() {
   const totalExpensesAnimated = useAnimatedCounter(stats?.totalExpenses || 0, 1500)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '16px' : '24px' }}>
       {/* Header */}
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '28px', fontWeight: 800, color: colors.textPrimary, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <h1 style={{ fontSize: isMobile ? '22px' : '28px', fontWeight: 800, color: colors.textPrimary, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: 12 }}>
             Hey, <span style={{ background: `linear-gradient(135deg, ${colors.accent}, #a855f7)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{user?.name?.split(' ')[0] || 'there'}</span> 
             <motion.span animate={{ rotate: [0, 20, -20, 0] }} transition={{ duration: 0.5, delay: 0.5 }}>👋</motion.span>
           </h1>
-          <p style={{ color: colors.textMuted, fontSize: '14px' }}>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          {!isMobile && <p style={{ color: colors.textMuted, fontSize: '14px' }}>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: '4px', padding: '4px', background: colors.bgCard, border: `1px solid ${colors.border}`, ...chamferSm }}>
             {(['week', 'month', 'year'] as const).map((range) => (
               <motion.button key={range} onClick={() => setTimeRange(range)} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                style={{ padding: '8px 16px', fontSize: '13px', fontWeight: 500, cursor: 'pointer', border: 'none', background: timeRange === range ? colors.accent : 'transparent', color: timeRange === range ? '#fff' : colors.textMuted, ...chamferSm }}>
+                style={{ padding: isMobile ? '6px 10px' : '8px 16px', fontSize: isMobile ? '12px' : '13px', fontWeight: 500, cursor: 'pointer', border: 'none', background: timeRange === range ? colors.accent : 'transparent', color: timeRange === range ? '#fff' : colors.textMuted, ...chamferSm }}>
                 {range === 'week' ? '7D' : range === 'month' ? '30D' : '1Y'}
               </motion.button>
             ))}
           </div>
-          {['admin', 'ADMIN'].includes(user?.role || '') && (
+          {!isMobile && ['admin', 'ADMIN'].includes(user?.role || '') && (
             <motion.button onClick={generateTransactions} disabled={isGenerating} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
               style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', background: `linear-gradient(135deg, ${colors.accent}, #a855f7)`, border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600, ...chamferSm }}>
               {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Generate
             </motion.button>
           )}
           <motion.button onClick={loadData} disabled={isLoading} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-            style={{ padding: '10px', background: colors.bgCard, border: `1px solid ${colors.border}`, color: colors.textSecondary, cursor: 'pointer', ...chamferSm }}>
+            style={{ padding: isMobile ? '8px' : '10px', background: colors.bgCard, border: `1px solid ${colors.border}`, color: colors.textSecondary, cursor: 'pointer', ...chamferSm }}>
             <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
           </motion.button>
         </div>
@@ -408,43 +411,43 @@ export function Dashboard() {
         <motion.div variants={staggerContainer} initial="hidden" animate="show" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
           {/* ROW 1: Hero Cards */}
-          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: '1fr 200px 1fr', gap: '20px' }}>
+          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : isTablet ? '1fr 1fr' : '1fr 200px 1fr', gap: isMobile ? '16px' : '20px' }}>
             
             {/* Net Worth Ring */}
-            <Card3D delay={0} style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-              <div style={{ position: 'relative', width: '140px', height: '140px', flexShrink: 0 }}>
-                <svg width="140" height="140" style={{ transform: 'rotate(-90deg)' }}>
-                  <circle cx="70" cy="70" r="58" fill="none" stroke={colors.border} strokeWidth="10" />
-                  <motion.circle cx="70" cy="70" r="58" fill="none" stroke="#10b981" strokeWidth="10"
-                    initial={{ strokeDasharray: '0 365' }} animate={{ strokeDasharray: `${incomePercent * 3.64} 365` }}
+            <Card3D delay={0} style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', gap: isMobile ? 16 : 24 }}>
+              <div style={{ position: 'relative', width: isMobile ? '100px' : '140px', height: isMobile ? '100px' : '140px', flexShrink: 0 }}>
+                <svg width={isMobile ? 100 : 140} height={isMobile ? 100 : 140} style={{ transform: 'rotate(-90deg)' }}>
+                  <circle cx={isMobile ? 50 : 70} cy={isMobile ? 50 : 70} r={isMobile ? 40 : 58} fill="none" stroke={colors.border} strokeWidth={isMobile ? 8 : 10} />
+                  <motion.circle cx={isMobile ? 50 : 70} cy={isMobile ? 50 : 70} r={isMobile ? 40 : 58} fill="none" stroke="#10b981" strokeWidth={isMobile ? 8 : 10}
+                    initial={{ strokeDasharray: '0 365' }} animate={{ strokeDasharray: `${incomePercent * (isMobile ? 2.51 : 3.64)} ${isMobile ? 251 : 365}` }}
                     transition={{ duration: 1.5 }} strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 4px rgba(16,185,129,0.5))' }} />
-                  <motion.circle cx="70" cy="70" r="45" fill="none" stroke={colors.border} strokeWidth="8" />
-                  <motion.circle cx="70" cy="70" r="45" fill="none" stroke="#f43f5e" strokeWidth="8"
-                    initial={{ strokeDasharray: '0 283' }} animate={{ strokeDasharray: `${expensePercent * 2.83} 283` }}
+                  <circle cx={isMobile ? 50 : 70} cy={isMobile ? 50 : 70} r={isMobile ? 30 : 45} fill="none" stroke={colors.border} strokeWidth={isMobile ? 6 : 8} />
+                  <motion.circle cx={isMobile ? 50 : 70} cy={isMobile ? 50 : 70} r={isMobile ? 30 : 45} fill="none" stroke="#f43f5e" strokeWidth={isMobile ? 6 : 8}
+                    initial={{ strokeDasharray: '0 283' }} animate={{ strokeDasharray: `${expensePercent * (isMobile ? 1.88 : 2.83)} ${isMobile ? 188 : 283}` }}
                     transition={{ duration: 1.5, delay: 0.3 }} strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 4px rgba(244,63,94,0.5))' }} />
                 </svg>
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <p style={{ fontSize: '8px', color: colors.textMuted, marginBottom: 2 }}>NET</p>
-                  <p style={{ fontSize: '16px', fontWeight: 700, color: stats.netCashFlow >= 0 ? '#10b981' : '#f43f5e' }}>
+                  <p style={{ fontSize: isMobile ? '6px' : '8px', color: colors.textMuted, marginBottom: 2 }}>NET</p>
+                  <p style={{ fontSize: isMobile ? '12px' : '16px', fontWeight: 700, color: stats.netCashFlow >= 0 ? '#10b981' : '#f43f5e' }}>
                     {stats.netCashFlow >= 0 ? '+' : ''}{formatINR(netCashFlowAnimated)}
                   </p>
                 </div>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+              <div style={{ flex: 1, width: isMobile ? '100%' : 'auto' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, justifyContent: isMobile ? 'center' : 'flex-start' }}>
                   <div style={{ padding: '4px 10px', borderRadius: 20, background: getHealthColor(stats.healthScore) + '20', display: 'flex', alignItems: 'center', gap: 4 }}>
                     {stats.healthScore >= 70 ? <CheckCircle size={12} color={getHealthColor(stats.healthScore)} /> : <AlertCircle size={12} color={getHealthColor(stats.healthScore)} />}
                     <span style={{ fontSize: 11, fontWeight: 600, color: getHealthColor(stats.healthScore) }}>{stats.healthScore}/100</span>
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Income</span></div>
-                    <p style={{ fontSize: 15, fontWeight: 700, color: '#10b981', margin: 0 }}>{formatINR(totalIncomeAnimated)}</p>
+                  <div style={{ textAlign: isMobile ? 'center' : 'left' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2, justifyContent: isMobile ? 'center' : 'flex-start' }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Income</span></div>
+                    <p style={{ fontSize: isMobile ? 13 : 15, fontWeight: 700, color: '#10b981', margin: 0 }}>{formatINR(totalIncomeAnimated)}</p>
                   </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f43f5e' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Expenses</span></div>
-                    <p style={{ fontSize: 15, fontWeight: 700, color: '#f43f5e', margin: 0 }}>{formatINR(totalExpensesAnimated)}</p>
+                  <div style={{ textAlign: isMobile ? 'center' : 'left' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2, justifyContent: isMobile ? 'center' : 'flex-start' }}><div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f43f5e' }} /><span style={{ fontSize: 10, color: colors.textMuted }}>Expenses</span></div>
+                    <p style={{ fontSize: isMobile ? 13 : 15, fontWeight: 700, color: '#f43f5e', margin: 0 }}>{formatINR(totalExpensesAnimated)}</p>
                   </div>
                 </div>
               </div>
@@ -480,7 +483,7 @@ export function Dashboard() {
           </motion.div>
 
           {/* ROW 2: Charts */}
-          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: '20px' }}>
+          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 280px', gap: isMobile ? '16px' : '20px' }}>
             {/* Balance Trend */}
             <Card3D delay={0.15}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
@@ -535,7 +538,7 @@ export function Dashboard() {
           </motion.div>
 
           {/* ROW 3: Stats Grid */}
-          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '16px' }}>
+          <motion.div variants={staggerItem} style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : isTablet ? 'repeat(3, 1fr)' : 'repeat(6, 1fr)', gap: isMobile ? '12px' : '16px' }}>
             <StatCard icon={Zap} label="Avg/Day" value={formatINR(stats.avgDailySpend)} color={colors.accent} delay={0.25} />
             <StatCard icon={Receipt} label="Transactions" value={stats.transactionCount.toString()} color={colors.accent} delay={0.3} />
             <StatCard icon={TrendingUp} label="Income Txns" value={stats.incomeCount.toString()} color="#10b981" delay={0.35} />
