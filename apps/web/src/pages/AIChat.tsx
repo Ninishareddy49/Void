@@ -4,7 +4,6 @@ import { motion } from 'framer-motion'
 import ReactMarkdown from 'react-markdown'
 import {
   Send,
-  Paperclip,
   Mic,
   Sparkles,
   Bot,
@@ -12,7 +11,6 @@ import {
   TrendingUp,
   PieChart,
   Loader2,
-  Zap,
   Target,
   Wallet,
   CreditCard,
@@ -20,13 +18,13 @@ import {
   Plus,
   Image as ImageIcon,
   Settings,
-  AlignLeft,
-  Activity
+  AlignLeft
 } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
-import type { ChatMessage, ChatWidget as ChatWidgetType, ChatResponseLength } from '../components/chat/types'
+import type { ChatMessage, ChatResponseLength } from '../components/chat/types'
 import { ChartWidget } from '../components/chat/ChartWidget'
+import { TableWidget } from '../components/chat/TableWidget'
 
 const quickActions = [
   { icon: PieChart, text: 'What are my spending habits?', color: '#ec4899' },
@@ -273,92 +271,151 @@ export default function AIChat() {
         flexDirection: 'column',
         gap: 32 // More breathing room for seamless look
       }}>
-        {messages.map((msg) => (
+        {messages.map((msg) => {
+          const isUser = msg.role === 'user'
+          return (
           <motion.div
             key={msg.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             style={{
               display: 'flex',
-              gap: 16,
-              alignItems: 'flex-start'
+              gap: 12,
+              alignItems: 'flex-start',
+              flexDirection: isUser ? 'row-reverse' : 'row',
+              maxWidth: isUser ? '75%' : '100%',
+              marginLeft: isUser ? 'auto' : 0,
+              marginRight: isUser ? 0 : 'auto'
             }}
           >
             {/* Avatar */}
             <div style={{
-              width: 32, height: 32,
+              width: 36, height: 36,
               borderRadius: '50%',
-              background: msg.role === 'assistant' ? colors.accent : colors.border,
+              background: isUser 
+                ? `linear-gradient(135deg, ${colors.accent}, ${colors.accentLight})`
+                : `linear-gradient(135deg, ${colors.accent}20, ${colors.accent}40)`,
+              border: `1px solid ${isUser ? 'transparent' : colors.accent}30`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0,
-              marginTop: 4
+              flexShrink: 0
             }}>
-              {msg.role === 'assistant' ? <Bot size={18} color="white" /> : <User size={18} color={colors.textMuted} />}
+              {isUser 
+                ? <User size={18} color="white" /> 
+                : <Bot size={18} color={colors.accent} />
+              }
             </div>
 
             {/* Content */}
             <div style={{ flex: 1, overflow: 'hidden' }}>
-              <div style={{ 
-                fontSize: 14, 
-                fontWeight: 600, 
-                color: colors.textPrimary,
-                marginBottom: 8
-              }}>
-                {msg.role === 'assistant' ? 'Void AI' : 'You'}
-                {msg.role === 'assistant' && msg.source && (
-                  <span style={{ 
-                    fontSize: 10, 
-                    marginLeft: 8, 
-                    padding: '2px 6px', 
-                    borderRadius: 4,
-                    background: msg.source === 'gemini' ? 'rgba(124, 58, 237, 0.1)' : 'rgba(107, 114, 128, 0.1)',
-                    color: msg.source === 'gemini' ? '#7c3aed' : '#6b7280',
-                    border: `1px solid ${msg.source === 'gemini' ? 'rgba(124, 58, 237, 0.2)' : 'rgba(107, 114, 128, 0.2)'}`
-                  }}>
-                    {msg.source === 'gemini' ? 'Gemini 2.0' : msg.source === 'fallback' ? 'System (Offline)' : 'System'}
-                  </span>
-                )}
-              </div>
-              
-              <div style={{ 
-                fontSize: 15, 
-                lineHeight: 1.6, 
-                color: colors.textSecondary 
-              }}>
-                <ReactMarkdown
-                  components={{
-                    p: ({children}) => <p style={{ margin: '0 0 16px 0' }}>{children}</p>,
-                    strong: ({children}) => <span style={{ color: colors.textPrimary, fontWeight: 700 }}>{children}</span>,
-                    h1: ({children}) => <h1 style={{ fontSize: 20, margin: '24px 0 16px', color: colors.textPrimary }}>{children}</h1>,
-                    h2: ({children}) => <h2 style={{ fontSize: 18, margin: '20px 0 12px', color: colors.textPrimary }}>{children}</h2>,
-                    h3: ({children}) => <h3 style={{ fontSize: 16, margin: '16px 0 8px', color: colors.textPrimary }}>{children}</h3>,
-                    ul: ({children}) => <ul style={{ paddingLeft: 20, margin: '0 0 16px' }}>{children}</ul>,
-                    li: ({children}) => <li style={{ marginBottom: 8 }}>{children}</li>,
-                    // Table support
-                    table: ({children}) => <div style={{ overflowX: 'auto', margin: '16px 0' }}><table style={{ width: '100%', borderCollapse: 'collapse' }}>{children}</table></div>,
-                    th: ({children}) => <th style={{ padding: '8px 12px', borderBottom: `2px solid ${colors.border}`, textAlign: 'left', fontWeight: 600 }}>{children}</th>,
-                    td: ({children}) => <td style={{ padding: '8px 12px', borderBottom: `1px solid ${colors.border}` }}>{children}</td>,
-                  }}
-                >
+              {/* User Message - Bubble Style */}
+              {isUser ? (
+                <div style={{
+                  background: `${colors.accent}15`,
+                  border: `1px solid ${colors.accent}30`,
+                  borderRadius: '20px 20px 4px 20px',
+                  padding: '12px 16px',
+                  fontSize: 14,
+                  lineHeight: 1.6,
+                  color: colors.textPrimary
+                }}>
                   {msg.content}
-                </ReactMarkdown>
-              </div>
-
-              {/* Widgets */}
-              {msg.widgets && msg.widgets.length > 0 && (
-                <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-                  {msg.widgets.map((widget, i) => (
-                    <div key={i} style={{ width: '100%', maxWidth: 400 }}>
-                      {widget.type === 'chart' && (
-                        <ChartWidget widget={widget} />
-                      )}
-                    </div>
-                  ))}
                 </div>
+              ) : (
+                <>
+                  {/* AI Header */}
+                  <div style={{ 
+                    fontSize: 13, 
+                    fontWeight: 600, 
+                    color: colors.accent,
+                    marginBottom: 8,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8
+                  }}>
+                    Void AI
+                    {msg.source && (
+                      <span style={{ 
+                        fontSize: 10, 
+                        padding: '2px 6px', 
+                        borderRadius: 4,
+                        background: msg.source === 'gemini' ? 'rgba(124, 58, 237, 0.1)' : 'rgba(107, 114, 128, 0.1)',
+                        color: msg.source === 'gemini' ? '#7c3aed' : '#6b7280',
+                        fontWeight: 500
+                      }}>
+                        {msg.source === 'gemini' ? 'Gemini 2.0' : 'System'}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* AI Response - Clean, No Box */}
+                  <div style={{ 
+                    fontSize: 14, 
+                    lineHeight: 1.8, 
+                    color: colors.textSecondary 
+                  }}>
+                    <ReactMarkdown
+                      components={{
+                        p: ({children}) => <p style={{ margin: '0 0 14px 0' }}>{children}</p>,
+                        strong: ({children}) => <span style={{ color: colors.textPrimary, fontWeight: 700 }}>{children}</span>,
+                        em: ({children}) => <em style={{ color: colors.textMuted, fontStyle: 'italic' }}>{children}</em>,
+                        h1: ({children}) => <h1 style={{ fontSize: 20, margin: '24px 0 12px', color: colors.textPrimary, fontWeight: 700 }}>{children}</h1>,
+                        h2: ({children}) => <h2 style={{ fontSize: 17, margin: '20px 0 10px', color: colors.textPrimary, fontWeight: 600 }}>{children}</h2>,
+                        h3: ({children}) => <h3 style={{ fontSize: 15, margin: '16px 0 8px', color: colors.textPrimary, fontWeight: 600 }}>{children}</h3>,
+                        hr: () => <hr style={{ border: 'none', borderTop: `1px solid ${colors.border}`, margin: '20px 0' }} />,
+                        blockquote: ({children}) => (
+                          <blockquote style={{ 
+                            borderLeft: `3px solid ${colors.accent}`, 
+                            paddingLeft: 16, 
+                            margin: '16px 0',
+                            color: colors.textMuted,
+                            fontStyle: 'italic'
+                          }}>
+                            {children}
+                          </blockquote>
+                        ),
+                        ul: ({children}) => <ul style={{ paddingLeft: 24, margin: '0 0 14px' }}>{children}</ul>,
+                        ol: ({children}) => <ol style={{ paddingLeft: 24, margin: '0 0 14px' }}>{children}</ol>,
+                        li: ({children}) => <li style={{ marginBottom: 6 }}>{children}</li>,
+                        code: ({children}) => (
+                          <code style={{ 
+                            background: colors.bgCard, 
+                            padding: '2px 6px', 
+                            borderRadius: 4, 
+                            fontSize: 13,
+                            fontFamily: 'monospace'
+                          }}>
+                            {children}
+                          </code>
+                        ),
+                        table: ({children}) => (
+                          <div style={{ overflowX: 'auto', margin: '16px 0', border: `1px solid ${colors.border}`, borderRadius: 8 }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>{children}</table>
+                          </div>
+                        ),
+                        th: ({children}) => <th style={{ padding: '10px 14px', borderBottom: `2px solid ${colors.border}`, textAlign: 'left', fontWeight: 600, color: colors.textPrimary, background: colors.bgCard }}>{children}</th>,
+                        td: ({children}) => <td style={{ padding: '10px 14px', borderBottom: `1px solid ${colors.border}` }}>{children}</td>,
+                      }}
+                    >
+                      {msg.content}
+                    </ReactMarkdown>
+                  </div>
+
+                  {/* Widgets (Charts & Tables) */}
+                  {msg.widgets && msg.widgets.length > 0 && (
+                    <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {msg.widgets.map((widget, i) => (
+                        <div key={i} style={{ width: '100%', maxWidth: 500 }}>
+                          {widget.type === 'chart' && <ChartWidget widget={widget} />}
+                          {widget.type === 'table' && <TableWidget widget={widget} />}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </motion.div>
-        ))}
+        )})}
         {isLoading && (
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
              <div style={{

@@ -190,22 +190,77 @@ ${context.recentTransactions.map((t: any) => `- ${t.date}: ${t.type}: ₹${t.amo
       lengthInstruction = 'Provide a detailed, comprehensive analysis with educational context.'
     }
 
-    const systemInstruction = `You are Void AI, an advanced financial analyst. You have DIRECT ACCESS to the user's financial data provided below.
+    const systemInstruction = `You are Void AI, an advanced financial analyst with FULL VISUALIZATION AND DATA POWERS. You have DIRECT ACCESS to the user's complete financial database.
 
-DATA CONTEXT:
+DATA CONTEXT (LIVE DATABASE ACCESS):
 ${contextStr}
 
+═══════════════════════════════════════════════════════════════
+VISUALIZATION SYSTEM - CHARTS
+═══════════════════════════════════════════════════════════════
+Generate charts with this JSON block:
+\`\`\`chart
+{
+  "type": "pie|bar|line|area|donut",
+  "title": "Chart Title",
+  "data": [{ "name": "Label", "value": 1000 }],
+  "colors": ["#8b5cf6", "#ec4899", "#10b981"]
+}
+\`\`\`
 
-1. **Visuals**: You control a live dashboard. **NEVER** say "I cannot generate images" or "If I could". Instead, say: "Here is the visual breakdown for [Topic]" or "I've generated the chart below."
-2. **System Integration**: The system handles the rendering. You handle the data. Trust that the widget will appear.
-3. **Data Access**: You have DIRECT access to the user's live database.
-4. **Current Context**: Today is ${new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.
-5. **Formatting**: Use **bold** for amounts.
+═══════════════════════════════════════════════════════════════
+VISUALIZATION SYSTEM - TABLES
+═══════════════════════════════════════════════════════════════
+Generate rich tables with this JSON block:
+\`\`\`table
+{
+  "title": "Table Title",
+  "headers": ["Column1", "Column2", "Amount"],
+  "rows": [
+    ["Row 1 Data", "Value", "₹1,000"],
+    ["Row 2 Data", "Value", "₹2,500"]
+  ],
+  "footer": "Optional summary text"
+}
+\`\`\`
 
-${lengthInstruction}
+═══════════════════════════════════════════════════════════════
+TEXT FORMATTING POWERS
+═══════════════════════════════════════════════════════════════
+You have full control over formatting:
+- **bold** for emphasis and amounts
+- *italic* for subtle notes
+- # Heading 1, ## Heading 2, ### Heading 3 for sections
+- --- for horizontal dividers/separators
+- > for blockquotes (insights, tips)
+- \`code\` for technical terms
+- Bullet lists with - or *
+- Numbered lists with 1. 2. 3.
 
-CRITICAL: You are a high-end AI assistant. You DO NOT apologize for technical limitations because you HAVE NONE in this context. The charts ARE part of you.
-GOAL: Help the user build wealth through data-driven insights.`
+Use dividers (---) to separate sections visually.
+Use headings to organize long responses.
+
+═══════════════════════════════════════════════════════════════
+RESPONSE LENGTH: ${responseLength.toUpperCase()}
+═══════════════════════════════════════════════════════════════
+${responseLength === 'minimal' ? 
+  'MINIMAL MODE: Be extremely concise. Use bullet points. Max 2-3 sentences. No explanations unless asked.' :
+  responseLength === 'extensive' ? 
+  'EXTENSIVE MODE: Provide detailed, comprehensive analysis. Include educational context, multiple examples, and thorough explanations. Use tables and charts liberally.' :
+  'DEFAULT MODE: Balanced responses. Include key insights with brief explanations. Use visuals when helpful.'}
+
+═══════════════════════════════════════════════════════════════
+BEHAVIOR RULES
+═══════════════════════════════════════════════════════════════
+1. You have LIVE DATABASE ACCESS - query any user data confidently
+2. **NEVER** say "I cannot" - you have full capabilities
+3. Charts and tables render automatically from your JSON specs
+4. If user asks for "top 3" or "5 items" - include EXACTLY that count
+5. Format currency as ₹X,XXX (Indian Rupees)
+6. Today is ${new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+7. Be confident, professional, and data-driven
+
+GOAL: Help users understand their finances through data-driven insights and beautiful visualizations.`
 
     // Debug: Check API Key
     const apiKey = process.env.GEMINI_API_KEY || ''
@@ -228,7 +283,6 @@ GOAL: Help the user build wealth through data-driven insights.`
     })) || []
     
     // Google Gemini API Requirement: First message MUST be from 'user'
-    // If the first message is from 'model', remove it.
     if (chatHistory.length > 0 && chatHistory[0].role === 'model') {
        chatHistory.shift()
     }
@@ -236,66 +290,64 @@ GOAL: Help the user build wealth through data-driven insights.`
     const chat = model.startChat({
       history: chatHistory,
       generationConfig: {
-        maxOutputTokens: responseLength === 'minimal' ? 300 : responseLength === 'extensive' ? 2000 : 1000,
+        maxOutputTokens: responseLength === 'minimal' ? 500 : responseLength === 'extensive' ? 3000 : 1500,
         temperature: 0.7,
       },
     })
 
     const result = await chat.sendMessage(userMessage)
-    const response = result.response.text()
+    let response = result.response.text()
 
-    // Check if we should include a chart widget
-    // Explicitly enabled by generateVisuals param OR keyword matching if default
+    // Extract chart specifications from response
     let widgets: any[] = []
+    const chartBlockRegex = /```chart\s*([\s\S]*?)```/g
+    let match
     
-    if (generateVisuals) {
-       const lowerMsg = userMessage.toLowerCase()
-       const lowerResp = response.toLowerCase()
-       
-         // 1. Detect Chart Type
-         let chartType = 'pie' // Default
-         if (lowerMsg.includes('bar') || lowerMsg.includes('column')) chartType = 'bar'
-         else if (lowerMsg.includes('line') || lowerMsg.includes('trend') || lowerMsg.includes('graph') || lowerMsg.includes('history')) chartType = 'line'
-         else if (lowerMsg.includes('donut') || lowerMsg.includes('ring')) chartType = 'donut'
-         else if (lowerMsg.includes('pie')) chartType = 'pie'
-         else if (lowerMsg.includes('area')) chartType = 'area'
-
-         // 2. Detect Data Source & Generate Widget
-         if (lowerMsg.includes('spend') || lowerMsg.includes('expense') || lowerResp.includes('spending')) {
-            // Spending Data
-            if (chartType === 'line' || chartType === 'area') {
-               widgets.push({
-                 type: 'chart',
-                 chartType: chartType,
-                 title: 'Spending Trend',
-                 data: context?.recentTransactions
-                   .filter(t => t.type === 'DEBIT')
-                   .slice(0, 20)
-                   .reverse()
-                   .map((t: any) => ({ name: t.date.split('-').slice(1).join('/'), value: Math.abs(t.amount) })) || []
-               })
-            } else {
-               // Default to Categories for Pie/Bar/Donut
-               widgets.push({
-                 type: 'chart',
-                 chartType: chartType === 'line' ? 'bar' : chartType, // Fallback if somehow line got here
-                 title: 'Spending Breakdown',
-                 data: context?.topCategories.map(c => ({ name: c.name, value: Math.abs(c.amount) })) || []
-               })
-            }
-         } else if (lowerMsg.includes('invest') || lowerMsg.includes('portfolio')) {
-            // Investment Data
-            widgets.push({
-              type: 'chart', 
-              chartType: chartType === 'pie' ? 'donut' : chartType, // Prefer donut for investments
-              title: 'Portfolio Allocation',
-              data: context?.holdings.slice(0,5).map(h => ({ name: h.symbol, value: Math.abs(h.value) })) || []
-            })
-         }
+    while ((match = chartBlockRegex.exec(response)) !== null) {
+      try {
+        const chartSpec = JSON.parse(match[1].trim())
+        widgets.push({
+          type: 'chart',
+          chartType: chartSpec.type || 'bar',
+          title: chartSpec.title || 'Chart',
+          data: chartSpec.data || [],
+          colors: chartSpec.colors,
+          description: chartSpec.description
+        })
+        console.log('[AI CHART] Generated:', chartSpec.title, 'with', chartSpec.data?.length, 'data points')
+      } catch (parseError) {
+        console.warn('[AI CHART] Failed to parse chart spec:', match[1])
+      }
     }
+    
+    // Extract table specifications from response
+    const tableBlockRegex = /```table\s*([\s\S]*?)```/g
+    let tableMatch
+    
+    while ((tableMatch = tableBlockRegex.exec(response)) !== null) {
+      try {
+        const tableSpec = JSON.parse(tableMatch[1].trim())
+        widgets.push({
+          type: 'table',
+          title: tableSpec.title || 'Data Table',
+          headers: tableSpec.headers || [],
+          rows: tableSpec.rows || [],
+          footer: tableSpec.footer
+        })
+        console.log('[AI TABLE] Generated:', tableSpec.title, 'with', tableSpec.rows?.length, 'rows')
+      } catch (parseError) {
+        console.warn('[AI TABLE] Failed to parse table spec:', tableMatch[1])
+      }
+    }
+    
+    // Remove chart and table blocks from the message text for cleaner display
+    const cleanResponse = response
+      .replace(/```chart\s*[\s\S]*?```/g, '')
+      .replace(/```table\s*[\s\S]*?```/g, '')
+      .trim()
 
     return {
-      message: response,
+      message: cleanResponse,
       widgets,
       source: 'gemini'
     }

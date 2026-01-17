@@ -7,15 +7,17 @@ import {
 import { useTheme } from '../../context/ThemeContext'
 import type { ChatWidget } from './types'
 
-const COLORS = ['#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#ef4444']
+const DEFAULT_COLORS = ['#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#ef4444']
 
 interface ChartWidgetProps {
   widget: ChatWidget
 }
 
 export function ChartWidget({ widget }: ChartWidgetProps) {
-  const { colors, theme } = useTheme()
-  const isDark = theme === 'dark'
+  const { colors, isDark } = useTheme()
+  
+  // Use AI-specified colors or fallback to defaults
+  const chartColors = widget.colors?.length ? widget.colors : DEFAULT_COLORS
 
   if (widget.type !== 'chart' || !widget.data) return null
 
@@ -97,8 +99,8 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
                 }}
               />
               <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                {widget.data.map((_, index) => (
-                  <Cell key={index} fill={COLORS[index % COLORS.length]} />
+                {widget.data?.map((_, index) => (
+                  <Cell key={index} fill={chartColors[index % chartColors.length]} />
                 ))}
               </Bar>
             </BarChart>
@@ -120,8 +122,8 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
                 nameKey="name"
                 paddingAngle={2}
               >
-                {widget.data.map((_, index) => (
-                  <Cell key={index} fill={COLORS[index % COLORS.length]} />
+                {widget.data?.map((_, index) => (
+                  <Cell key={index} fill={chartColors[index % chartColors.length]} />
                 ))}
               </Pie>
               <Tooltip

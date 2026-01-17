@@ -1,11 +1,18 @@
 export type MessageRole = 'user' | 'assistant' | 'system'
 
 export interface ChatWidget {
-  type: 'chart' | 'action' | 'goal' | 'alert'
+  type: 'chart' | 'table' | 'action' | 'goal' | 'alert'
   chartType?: 'line' | 'bar' | 'pie' | 'area' | 'donut'
   title?: string
-  data?: any[]
-  options?: Record<string, any>
+  data?: Array<{ name: string; value: number }>
+  colors?: string[]
+  description?: string
+  // Table specific
+  headers?: string[]
+  rows?: string[][]
+  footer?: string
+  // Other widgets
+  options?: Record<string, unknown>
   actions?: ActionButton[]
   progress?: number
   goal?: string

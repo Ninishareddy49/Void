@@ -242,13 +242,27 @@ export function Dashboard() {
   // Stats calculation
   const stats = useMemo(() => {
     if (filteredTransactions.length === 0) return null
+    
+    // Categories excluded from regular expenses (shown in Loans page)
+    const loanCategories = ['Loan EMI', 'Insurance', 'Vehicle']
+    
     const income = filteredTransactions.filter(t => t.type === 'CREDIT')
-    const expenses = filteredTransactions.filter(t => t.type === 'DEBIT' || t.type === 'SUBSCRIPTION')
+    const regularExpenses = filteredTransactions.filter(t => 
+      (t.type === 'DEBIT' || t.type === 'SUBSCRIPTION') && 
+      !loanCategories.includes(t.category || '')
+    )
+    const loanExpenses = filteredTransactions.filter(t => 
+      loanCategories.includes(t.category || '')
+    )
+    
     const totalIncome = income.reduce((sum, t) => sum + Math.abs(t.amount), 0)
-    const totalExpenses = expenses.reduce((sum, t) => sum + Math.abs(t.amount), 0)
-    const netCashFlow = totalIncome - totalExpenses
+    const totalExpenses = regularExpenses.reduce((sum, t) => sum + Math.abs(t.amount), 0)
+    const loanPayments = loanExpenses.reduce((sum, t) => sum + Math.abs(t.amount), 0)
+    const netCashFlow = totalIncome - totalExpenses - loanPayments
+    
     const categoryBreakdown: Record<string, number> = {}
-    expenses.forEach(t => { const cat = t.category || 'Other'; categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + Math.abs(t.amount) })
+    regularExpenses.forEach(t => { const cat = t.category || 'Other'; categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + Math.abs(t.amount) })
+    
     const fraudCount = filteredTransactions.filter(t => t.is_fraud).length
     const days = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 365
     const savingsRate = totalIncome > 0 ? (netCashFlow / totalIncome) * 100 : 0
@@ -262,7 +276,7 @@ export function Dashboard() {
     else if (burnRate > 0.8) healthScore -= 15
     if (fraudCount > 0) healthScore -= fraudCount * 5
     healthScore = Math.max(0, Math.min(100, healthScore))
-    return { totalBalance: netCashFlow, totalIncome, totalExpenses, netCashFlow, fraudCount, transactionCount: filteredTransactions.length, categoryBreakdown, avgDailySpend, savingsRate, healthScore, incomeCount: income.length, expenseCount: expenses.length, burnRate }
+    return { totalBalance: netCashFlow, totalIncome, totalExpenses, loanPayments, netCashFlow, fraudCount, transactionCount: filteredTransactions.length, categoryBreakdown, avgDailySpend, savingsRate, healthScore, incomeCount: income.length, expenseCount: regularExpenses.length, burnRate }
   }, [filteredTransactions, timeRange])
 
   // Balance trend data

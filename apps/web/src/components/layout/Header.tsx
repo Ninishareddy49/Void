@@ -1,4 +1,4 @@
-import { Search, Bell, Plus, Moon, Sun, Command, Menu } from 'lucide-react'
+import { Search, Bell, Moon, Sun, Command, Menu } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useTheme } from '../../context/ThemeContext'
 
@@ -105,22 +105,6 @@ export function Header({ isMobile = false, onMenuClick }: HeaderProps) {
           }} />
         </button>
 
-        {/* Divider & New Transaction (Desktop only) */}
-        {!isMobile && (
-          <>
-            <div style={{ width: '1px', height: '32px', margin: '0 12px', background: colors.borderLight }} />
-            <button style={{
-              display: 'flex', alignItems: 'center', gap: '10px',
-              height: '48px', padding: '0 24px',
-              background: `linear-gradient(135deg, ${colors.accent}, ${isDark ? '#0891b2' : '#0e7490'})`,
-              border: 'none', color: 'white', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
-              ...chamferSm
-            }}>
-              <Plus style={{ width: 18, height: 18 }} />
-              <span>New Transaction</span>
-            </button>
-          </>
-        )}
       </div>
     </motion.header>
   )

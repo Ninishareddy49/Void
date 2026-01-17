@@ -34,9 +34,12 @@ router.get('/', async (req, res) => {
       }
     })
 
-    // Category breakdown
+    // Categories to exclude from regular expense calculations (shown in Loans page)
+    const loanCategories = ['Loan EMI', 'Insurance', 'Vehicle']
+    
+    // Category breakdown (excluding loan-related)
     const categoryData: Record<string, number> = {}
-    transactions.filter(t => t.type !== 'CREDIT').forEach(t => {
+    transactions.filter(t => t.type !== 'CREDIT' && !loanCategories.includes(t.category)).forEach(t => {
       categoryData[t.category] = (categoryData[t.category] || 0) + Math.abs(Number(t.amount))
     })
 
@@ -50,10 +53,12 @@ router.get('/', async (req, res) => {
       .slice(0, 5)
       .map(([name, amount]) => ({ name, amount }))
 
-    // Summary stats
+    // Summary stats (excluding loan-related from expenses)
     const totalIncome = transactions.filter(t => t.type === 'CREDIT').reduce((s, t) => s + Number(t.amount), 0)
-    const totalExpense = transactions.filter(t => t.type !== 'CREDIT').reduce((s, t) => s + Math.abs(Number(t.amount)), 0)
-    const savings = totalIncome - totalExpense
+    const regularExpense = transactions.filter(t => t.type !== 'CREDIT' && !loanCategories.includes(t.category)).reduce((s, t) => s + Math.abs(Number(t.amount)), 0)
+    const loanPayments = transactions.filter(t => loanCategories.includes(t.category)).reduce((s, t) => s + Math.abs(Number(t.amount)), 0)
+    const totalExpense = regularExpense // Don't include loans in "expense" for savings calc
+    const savings = totalIncome - regularExpense - loanPayments
     const savingsRate = totalIncome > 0 ? (savings / totalIncome) * 100 : 0
 
     res.json({
@@ -69,6 +74,7 @@ router.get('/', async (req, res) => {
       summary: {
         totalIncome,
         totalExpense,
+        loanPayments,
         savings,
         savingsRate,
         transactionCount: transactions.length
@@ -109,6 +115,9 @@ router.get('/money-flow', async (req, res) => {
     const incomeSources: Record<string, number> = {}
     const expenseCategories: Record<string, number> = {}
     
+    // Categories to show separately as "Loans & Liabilities"
+    const loanCategories = ['Loan EMI', 'Insurance', 'Vehicle']
+    
     transactions.forEach(t => {
       const amount = Math.abs(Number(t.amount))
       
@@ -122,8 +131,11 @@ router.get('/money-flow', async (req, res) => {
           : 'Other Income'
         
         incomeSources[normalizedSource] = (incomeSources[normalizedSource] || 0) + amount
+      } else if (loanCategories.includes(t.category)) {
+        // Track loans separately
+        expenseCategories['Loans & EMI'] = (expenseCategories['Loans & EMI'] || 0) + amount
       } else {
-        // Group expenses by category
+        // Group regular expenses by category
         const category = t.category || 'Other'
         expenseCategories[category] = (expenseCategories[category] || 0) + amount
       }
