@@ -1,0 +1,438 @@
+{
+  "info": {
+    "name": "Visnova API Collection",
+    "description": "Complete API collection for Visnova FinTech Platform",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "mlUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "your-user-id-here",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "API Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Test Gemini AI",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/health/test-ai"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"newuser@example.com\",\n  \"name\": \"New User\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get All Users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users"
+          }
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/{{userId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transactions",
+      "item": [
+        {
+          "name": "Get Transactions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions?userId={{userId}}&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions"],
+              "query": [
+                {"key": "userId", "value": "{{userId}}"},
+                {"key": "limit", "value": "50"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Transaction",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/transactions",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"amount\": 1500,\n  \"type\": \"DEBIT\",\n  \"category\": \"Food\",\n  \"merchant\": \"Swiggy\",\n  \"description\": \"Dinner order\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Transaction Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/transactions/stats?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Get Categories Breakdown",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/transactions/categories?userId={{userId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Investments",
+      "item": [
+        {
+          "name": "Get Portfolios",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/investments?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Get AI Investment Insights",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/investments/ai-insights",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"portfolioSummary\": {\n    \"totalValue\": 500000,\n    \"holdings\": [\"RELIANCE\", \"TCS\", \"BTC\"]\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "AI Stock Prediction",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/investments/predict",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"RELIANCE.NS\",\n  \"stockName\": \"Reliance Industries\",\n  \"currentPrice\": 2850,\n  \"days\": 7\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stocks",
+      "item": [
+        {
+          "name": "Get Stock History",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/stocks/history?symbol=RELIANCE.NS&range=1M"
+          }
+        },
+        {
+          "name": "Get Crypto History",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/stocks/history?symbol=BTC-USD&range=1M"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Credit Score",
+      "item": [
+        {
+          "name": "Get Credit Scores",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/credit-score?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Calculate New Score",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/credit-score/calculate",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "item": [
+        {
+          "name": "Get Subscriptions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/subscriptions?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Create Subscription",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/subscriptions",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"name\": \"Netflix\",\n  \"amount\": 649,\n  \"frequency\": \"MONTHLY\",\n  \"category\": \"Entertainment\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Get Financial Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/analytics/summary?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Get Spending Trends",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/analytics/trends?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Get Monthly Breakdown",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/analytics/monthly?userId={{userId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI Chat",
+      "item": [
+        {
+          "name": "Send Chat Message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/chat/message",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"message\": \"What are my top spending categories?\",\n  \"sessionId\": null,\n  \"responseLength\": \"balanced\",\n  \"generateVisuals\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Chat Sessions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/chat/sessions?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Create Chat Session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/chat/sessions",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"title\": \"Investment Advice\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fraud Detection",
+      "item": [
+        {
+          "name": "Get Flagged Transactions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/fraud/transactions?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Analyze Transaction",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/fraud/analyze",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 50000,\n  \"category\": \"Electronics\",\n  \"merchant\": \"Unknown Store\",\n  \"userId\": \"{{userId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Fraud Rules",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/fraud/rules?userId={{userId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "item": [
+        {
+          "name": "Get Alerts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/alerts?userId={{userId}}"
+          }
+        },
+        {
+          "name": "Create Alert",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/alerts",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"type\": \"SYSTEM\",\n  \"title\": \"Test Alert\",\n  \"message\": \"This is a test notification\",\n  \"severity\": \"LOW\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "News",
+      "item": [
+        {
+          "name": "Get News Feed",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/news?category=markets&userId={{userId}}"
+          }
+        },
+        {
+          "name": "Get Trending Topics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/news/trending"
+          }
+        },
+        {
+          "name": "Track Article Click",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/news/track",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"articleId\": \"article-123\",\n  \"action\": \"click\",\n  \"category\": \"markets\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ML Service",
+      "item": [
+        {
+          "name": "ML Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{mlUrl}}/health"
+          }
+        },
+        {
+          "name": "Generate Transactions",
+          "request": {
+            "method": "POST",
+            "url": "{{mlUrl}}/api/generator/generate",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userId}}\",\n  \"count\": 50,\n  \"include_fraud\": true,\n  \"fraud_ratio\": 0.05\n}"
+            }
+          }
+        },
+        {
+          "name": "ML Fraud Analysis",
+          "request": {
+            "method": "POST",
+            "url": "{{mlUrl}}/api/fraud/analyze",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 75000,\n  \"category\": \"Electronics\",\n  \"merchant\": \"Unknown\",\n  \"hour\": 3,\n  \"day_of_week\": 0\n}"
+            }
+          }
+        },
+        {
+          "name": "Calculate Credit Score (ML)",
+          "request": {
+            "method": "POST",
+            "url": "{{mlUrl}}/api/credit/calculate",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_history\": 95,\n  \"credit_utilization\": 25,\n  \"account_age_years\": 5,\n  \"credit_mix\": 80,\n  \"recent_inquiries\": 2\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

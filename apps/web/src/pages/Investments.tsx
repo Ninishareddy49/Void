@@ -161,27 +161,11 @@ const fetchStockHistory = async (symbol: string, range: string, signal?: AbortSi
   return []
 }
 
-// Generate AI predictions for 1-7 days
-const generatePredictions = (currentPrice: number, days: number): PredictionData[] => {
-  const predictions: PredictionData[] = []
-  let price = currentPrice
-  
-  for (let i = 1; i <= days; i++) {
-    const change = (Math.random() - 0.45) * 3 // Slight bullish bias
-    price = price * (1 + change / 100)
-    predictions.push({
-      day: i,
-      price: Math.round(price * 100) / 100,
-      change: Math.round((price - currentPrice) / currentPrice * 10000) / 100
-    })
-  }
-  return predictions
-}
+// Predictions are now fetched from the Gemini AI backend API\n// POST /api/investments/predict
 
 export default function Investments() {
-  const { colors, theme } = useTheme()
+  const { colors, isDark } = useTheme()
   const { user } = useAuth()
-  const isDark = theme === 'dark'
   const chatEndRef = useRef<HTMLDivElement>(null)
 
   const [loading, setLoading] = useState(true)
@@ -327,28 +311,41 @@ export default function Investments() {
       }
       
       // Get the current price from history or stock data
-      const currentPrice = historyData.length > 0 && historyData[historyData.length - 1].price
-        ? historyData[historyData.length - 1].price
-        : stockToPredict.price
+      const lastPrice = historyData.length > 0 ? historyData[historyData.length - 1].price : null
+      const currentPrice = lastPrice ?? stockToPredict.price
       
-      // Generate predictions
-      const preds = generatePredictions(currentPrice, predictionDays)
+      // Call Gemini API for predictions
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+      const response = await fetch(`${API_URL}/api/investments/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          symbol: stockToPredict.symbol,
+          stockName: stockToPredict.name,
+          currentPrice,
+          historicalPrices: historyData.map(d => d.price).filter(p => p !== null),
+          days: predictionDays
+        })
+      })
+      
+      const data = await response.json()
+      const preds = data.predictions || []
       
       // Create new chart data with predictions appended
       const historicalData = historyData.map(d => ({ ...d, predicted: null as number | null }))
-      const predictionData = preds.map((p) => {
+      const predictionData = preds.map((p: { day: number; price: number }) => {
         const futureDate = new Date()
         futureDate.setDate(futureDate.getDate() + p.day)
         return {
           date: futureDate.toLocaleDateString('en', { month: 'short', day: 'numeric' }),
           price: null as number | null,
           predicted: p.price,
-          fullDate: futureDate.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) + ' (Predicted)'
+          fullDate: futureDate.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }) + ' (AI Predicted)'
         }
       })
       
       // Add connection point (last historical becomes first prediction)
-      if (historicalData.length > 0) {
+      if (historicalData.length > 0 && historicalData[historicalData.length - 1].price) {
         historicalData[historicalData.length - 1].predicted = historicalData[historicalData.length - 1].price
       }
       
@@ -434,9 +431,6 @@ export default function Investments() {
           <p style={{ color: colors.textMuted }}>Track and analyze your portfolio</p>
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={() => setPredictionModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px', background: 'linear-gradient(135deg, #8b5cf6, #ec4899)', border: 'none', borderRadius: 8, color: 'white', cursor: 'pointer', fontWeight: 500 }}>
-            <Brain size={18} /> AI Predict
-          </button>
           <button onClick={() => setAddStockModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px', background: colors.accent, border: 'none', borderRadius: 8, color: 'white', cursor: 'pointer', fontWeight: 500 }}>
             <Plus size={18} /> Add Stock
           </button>
@@ -563,6 +557,9 @@ export default function Investments() {
                 )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <button onClick={() => setPredictionModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'linear-gradient(135deg, #8b5cf6, #ec4899)', border: 'none', borderRadius: 8, color: 'white', cursor: 'pointer', fontWeight: 500, fontSize: 12 }}>
+                  <Brain size={16} /> AI Predict
+                </button>
                 <div style={{ display: 'flex', gap: 4, background: colors.glassOverlay, borderRadius: 8, padding: 4 }}>
                   {TIMELINES.map(t => (
                     <button key={t.key} onClick={() => handleTimelineChange(t.key)} style={{ padding: '6px 12px', fontSize: 12, fontWeight: 500, border: 'none', borderRadius: 6, cursor: 'pointer', background: timeline === t.key ? colors.accent : 'transparent', color: timeline === t.key ? 'white' : colors.textMuted }}>{t.label}</button>
@@ -644,7 +641,7 @@ export default function Investments() {
               {activeTab === 'holdings' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {allHoldings.map((h) => (
-                    <motion.div key={h.id} whileHover={{ scale: 1.01 }} onClick={() => { setSelectedHolding(h); handleStockChange(h.symbol) }} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, background: chartStock === h.symbol ? `${colors.accent}10` : (isDark ? '#1a1a1a' : '#f9fafb'), borderRadius: 10, cursor: 'pointer', border: chartStock === h.symbol ? `1px solid ${colors.accent}40` : `1px solid transparent` }}>
+                    <motion.div key={h.id} whileHover={{ scale: 1.01 }} onClick={() => { setSelectedHolding(h); handleStockChange(h.symbol) }} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, background: chartStock === h.symbol ? `${colors.accent}10` : colors.bgElevated, borderRadius: 10, cursor: 'pointer', border: chartStock === h.symbol ? `1px solid ${colors.accent}40` : `1px solid ${colors.border}` }}>
                       <div style={{ width: 40, height: 40, borderRadius: 8, background: ASSET_COLORS[h.assetType] || colors.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 12 }}>{h.symbol.slice(0, 3)}</div>
                       <div style={{ flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontWeight: 600, color: colors.textPrimary, fontSize: 14 }}>{h.symbol}</span><span style={{ fontSize: 11, color: colors.textMuted, padding: '2px 6px', background: colors.glassOverlay, borderRadius: 4 }}>{h.assetType}</span></div>
@@ -684,7 +681,7 @@ export default function Investments() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: ASSET_COLORS[type] || colors.accent }} /><span style={{ fontSize: 13, color: colors.textSecondary }}>{type.replace('_', ' ')}</span></div>
                           <span style={{ fontSize: 13, color: colors.textPrimary, fontWeight: 500 }}>{percent.toFixed(1)}%</span>
                         </div>
-                        <div style={{ height: 6, background: isDark ? '#333' : '#e5e7eb', borderRadius: 3, overflow: 'hidden' }}><div style={{ height: '100%', width: `${percent}%`, background: ASSET_COLORS[type] || colors.accent, borderRadius: 3 }} /></div>
+                        <div style={{ height: 6, background: colors.bgElevated, borderRadius: 3, overflow: 'hidden' }}><div style={{ height: '100%', width: `${percent}%`, background: ASSET_COLORS[type] || colors.accent, borderRadius: 3 }} /></div>
                       </div>
                     )
                   })}
@@ -704,10 +701,10 @@ export default function Investments() {
                 
                 {chatOpen && (
                   <>
-                    <div style={{ height: 200, overflowY: 'auto', marginBottom: 12, padding: 8, background: isDark ? '#0a0a0a' : '#f9fafb', borderRadius: 8 }}>
+                    <div style={{ height: 200, overflowY: 'auto', marginBottom: 12, padding: 8, background: colors.bgElevated, borderRadius: 8 }}>
                       {chatMessages.map((msg, idx) => (
                         <div key={idx} style={{ marginBottom: 8, textAlign: msg.role === 'user' ? 'right' : 'left' }}>
-                          <div style={{ display: 'inline-block', maxWidth: '85%', padding: '8px 12px', borderRadius: 12, background: msg.role === 'user' ? colors.accent : (isDark ? '#1e293b' : '#e2e8f0'), color: msg.role === 'user' ? 'white' : colors.textPrimary, fontSize: 12 }}>
+                          <div style={{ display: 'inline-block', maxWidth: '85%', padding: '8px 12px', borderRadius: 12, background: msg.role === 'user' ? colors.accent : colors.bgCard, color: msg.role === 'user' ? 'white' : colors.textPrimary, fontSize: 12 }}>
                             {msg.content}
                           </div>
                         </div>
@@ -715,7 +712,7 @@ export default function Investments() {
                       <div ref={chatEndRef} />
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyPress={e => e.key === 'Enter' && handleSendChat()} placeholder="Ask about stocks..." style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: `1px solid ${colors.border}`, background: isDark ? '#0a0a0a' : '#fff', color: colors.textPrimary, fontSize: 12, outline: 'none' }} />
+                      <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyPress={e => e.key === 'Enter' && handleSendChat()} placeholder="Ask about stocks..." style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: `1px solid ${colors.border}`, background: colors.bgElevated, color: colors.textPrimary, fontSize: 12, outline: 'none' }} />
                       <button onClick={handleSendChat} style={{ padding: '8px 12px', background: colors.accent, border: 'none', borderRadius: 8, color: 'white', cursor: 'pointer' }}><Send size={14} /></button>
                     </div>
                   </>
@@ -827,7 +824,7 @@ export default function Investments() {
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(predictions.length, 4)}, 1fr)`, gap: 8 }}>
                     {predictions.slice(-4).map(p => (
-                      <div key={p.day} style={{ textAlign: 'center', padding: 10, background: isDark ? '#1a1a1a' : '#f9fafb', borderRadius: 10 }}>
+                      <div key={p.day} style={{ textAlign: 'center', padding: 10, background: colors.bgElevated, borderRadius: 10 }}>
                         <p style={{ fontSize: 10, color: colors.textMuted }}>Day {p.day}</p>
                         <p style={{ fontSize: 14, fontWeight: 700, color: colors.textPrimary }}>₹{p.price.toFixed(0)}</p>
                         <p style={{ fontSize: 11, color: p.change >= 0 ? '#10b981' : '#ef4444' }}>{p.change >= 0 ? '+' : ''}{p.change.toFixed(1)}%</p>
@@ -853,7 +850,7 @@ export default function Investments() {
               </div>
               <div style={{ position: 'relative', marginBottom: 16 }}>
                 <Search size={18} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: colors.textMuted }} />
-                <input type="text" placeholder="Search stocks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ width: '100%', padding: '12px 12px 12px 44px', background: isDark ? '#1a1a1a' : '#f9fafb', border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.textPrimary, fontSize: 14, outline: 'none' }} />
+                <input type="text" placeholder="Search stocks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ width: '100%', padding: '12px 12px 12px 44px', background: colors.bgElevated, border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.textPrimary, fontSize: 14, outline: 'none' }} />
               </div>
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 {filteredStocks.map((stock) => (
@@ -883,10 +880,10 @@ export default function Investments() {
                 <button onClick={() => setSelectedHolding(null)} style={{ background: 'none', border: 'none', color: colors.textMuted, cursor: 'pointer' }}><X size={20} /></button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
-                <div style={{ padding: 14, background: isDark ? '#1a1a1a' : '#f9fafb', borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Quantity</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>{selectedHolding.quantity}</p></div>
-                <div style={{ padding: 14, background: isDark ? '#1a1a1a' : '#f9fafb', borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Avg Cost</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>₹{selectedHolding.avgCost.toLocaleString('en-IN')}</p></div>
-                <div style={{ padding: 14, background: isDark ? '#1a1a1a' : '#f9fafb', borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>LTP</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>₹{selectedHolding.currentPrice.toLocaleString('en-IN')}</p></div>
-                <div style={{ padding: 14, background: isDark ? '#1a1a1a' : '#f9fafb', borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Value</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>₹{selectedHolding.currentValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p></div>
+                <div style={{ padding: 14, background: colors.bgElevated, borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Quantity</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>{selectedHolding.quantity}</p></div>
+                <div style={{ padding: 14, background: colors.bgElevated, borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Avg Cost</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>₹{selectedHolding.avgCost.toLocaleString('en-IN')}</p></div>
+                <div style={{ padding: 14, background: colors.bgElevated, borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>LTP</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>₹{selectedHolding.currentPrice.toLocaleString('en-IN')}</p></div>
+                <div style={{ padding: 14, background: colors.bgElevated, borderRadius: 10 }}><p style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Value</p><p style={{ fontSize: 16, fontWeight: 600, color: colors.textPrimary }}>₹{selectedHolding.currentValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p></div>
               </div>
               <div style={{ padding: 16, borderRadius: 10, textAlign: 'center', background: selectedHolding.pnl >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', border: `1px solid ${selectedHolding.pnl >= 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}` }}>
                 <p style={{ fontSize: 12, color: colors.textMuted, marginBottom: 4 }}>Total P&L</p>

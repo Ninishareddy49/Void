@@ -127,4 +127,102 @@ Respond with a JSON array of 4 strings, each being one insight. Only output the 
   }
 })
 
+// POST /api/investments/predict - AI-powered stock price predictions using Gemini
+router.post('/predict', async (req, res) => {
+  try {
+    const { symbol, stockName, currentPrice, historicalPrices, days } = req.body
+    
+    if (!symbol || !currentPrice || !days) {
+      return res.status(400).json({ error: 'symbol, currentPrice, and days are required' })
+    }
+
+    // Check if API key exists
+    if (!process.env.GEMINI_API_KEY) {
+      // Fallback to simple algorithm if no API key
+      const predictions = generateFallbackPredictions(currentPrice, days)
+      return res.json({ 
+        predictions, 
+        source: 'algorithm',
+        disclaimer: 'Basic prediction model (Gemini API key not configured)'
+      })
+    }
+
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' })
+
+    const prompt = `You are a financial analyst AI. Predict the stock price for ${symbol} (${stockName || symbol}) for the next ${days} days.
+
+Current Price: ₹${currentPrice}
+${historicalPrices ? `Recent Price History (last few days): ${JSON.stringify(historicalPrices.slice(-7))}` : ''}
+
+Consider:
+- Market trends and momentum
+- Sector performance
+- Typical volatility patterns
+- Indian market conditions
+
+IMPORTANT: Respond ONLY with a valid JSON array of objects. Each object must have:
+- "day": number (1, 2, 3, etc.)
+- "price": number (predicted price in INR)
+- "confidence": number (0-100, your confidence level)
+
+Example format: [{"day":1,"price":2950.50,"confidence":75},{"day":2,"price":2980.00,"confidence":70}]
+
+Generate realistic predictions with slight variations. Output ONLY the JSON array, no explanations.`
+
+    const result = await model.generateContent(prompt)
+    const response = await result.response
+    const text = response.text().trim()
+
+    // Parse the JSON response
+    let predictions: { day: number; price: number; confidence?: number; change?: number }[] = []
+    try {
+      // Extract JSON from response (handle markdown code blocks)
+      const jsonMatch = text.match(/\[[\s\S]*\]/)
+      if (jsonMatch) {
+        predictions = JSON.parse(jsonMatch[0])
+        // Calculate % change from current price
+        predictions = predictions.map(p => ({
+          ...p,
+          change: Math.round(((p.price - currentPrice) / currentPrice) * 10000) / 100
+        }))
+      }
+    } catch (parseError) {
+      console.error('Gemini prediction parse error:', parseError, 'Raw:', text)
+      predictions = generateFallbackPredictions(currentPrice, days)
+      return res.json({ predictions, source: 'fallback', disclaimer: 'AI response parsing failed' })
+    }
+
+    res.json({ 
+      predictions, 
+      source: 'gemini',
+      disclaimer: 'AI predictions are estimates and not financial advice'
+    })
+  } catch (error) {
+    console.error('AI prediction error:', error)
+    const predictions = generateFallbackPredictions(req.body.currentPrice || 1000, req.body.days || 7)
+    res.json({ 
+      predictions, 
+      source: 'fallback',
+      disclaimer: 'Prediction service temporarily unavailable'
+    })
+  }
+})
+
+// Helper function for fallback predictions
+function generateFallbackPredictions(currentPrice: number, days: number) {
+  const predictions = []
+  let price = currentPrice
+  for (let i = 1; i <= days; i++) {
+    const change = (Math.random() - 0.45) * 3 // Slight bullish bias
+    price = price * (1 + change / 100)
+    predictions.push({
+      day: i,
+      price: Math.round(price * 100) / 100,
+      change: Math.round(((price - currentPrice) / currentPrice) * 10000) / 100,
+      confidence: Math.floor(Math.random() * 20) + 60 // 60-80% confidence
+    })
+  }
+  return predictions
+}
+
 export default router
