@@ -1,9 +1,16 @@
 import { useState, useEffect } from 'react'
-import { Shield, Zap, Lock, AlertTriangle, CheckCircle2, Plus, Trash2, Save, X, Clock, DollarSign, MapPin } from 'lucide-react'
+import { Shield, Zap, Lock, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../services/api'
+import type { LucideIcon } from 'lucide-react'
+
+interface FraudRule {
+  id: string
+  name: string
+  userId: string
+}
 
 // We reuse the filename RuleBuilder.tsx but this is now "Defense Strategy"
 export function RuleBuilder() {
@@ -20,9 +27,9 @@ export function RuleBuilder() {
     try {
       const data = await api.getFraudRules(user.id)
       // Check for system rules
-      setVelocityEnabled(data.some((r: any) => r.name === '_SYSTEM_VELOCITY_CHECK'))
-      setHighValueEnabled(data.some((r: any) => r.name === '_SYSTEM_HIGH_VALUE'))
-      setNewMerchantEnabled(data.some((r: any) => r.name === '_SYSTEM_NEW_MERCHANT'))
+      setVelocityEnabled(data.some((r: FraudRule) => r.name === '_SYSTEM_VELOCITY_CHECK'))
+      setHighValueEnabled(data.some((r: FraudRule) => r.name === '_SYSTEM_HIGH_VALUE'))
+      setNewMerchantEnabled(data.some((r: FraudRule) => r.name === '_SYSTEM_NEW_MERCHANT'))
     } catch (e) {
       console.error(e)
     }
@@ -81,7 +88,7 @@ export function RuleBuilder() {
   const DefenseModule = ({ 
     title, description, icon: Icon, active, type, color 
   }: { 
-    title: string, description: string, icon: any, active: boolean, type: string, color: string 
+    title: string, description: string, icon: LucideIcon, active: boolean, type: 'velocity' | 'high_value' | 'new_merchant', color: string 
   }) => (
     <div style={{ 
       background: active ? `${color}10` : colors.bgPrimary, 
@@ -105,7 +112,7 @@ export function RuleBuilder() {
       </div>
 
       <button 
-        onClick={() => toggleRule(type as any)}
+        onClick={() => toggleRule(type)}
         disabled={loading === type}
         style={{
           width: 44, height: 24, borderRadius: 12,

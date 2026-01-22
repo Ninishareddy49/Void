@@ -20,7 +20,15 @@ interface SankeyFlowProps {
   height?: number
 }
 
-export function SankeyFlow({ nodes, links, height = 500 }: SankeyFlowProps) {
+interface SankeyNodeWithColor {
+  id: string
+  nodeColor?: string
+  label?: string
+  color?: string
+  value?: number
+}
+
+export function SankeyFlow({ nodes, links, height = 500 }: Readonly<SankeyFlowProps>) {
   const { colors } = useTheme()
 
   if (!nodes.length || !links.length) {
@@ -63,7 +71,7 @@ export function SankeyFlow({ nodes, links, height = 500 }: SankeyFlowProps) {
         data={data}
         margin={{ top: 40, right: 160, bottom: 40, left: 160 }}
         align="justify"
-        colors={(node) => (node as any).nodeColor || colors.accent}
+        colors={(node) => (node as SankeyNodeWithColor).nodeColor || colors.accent}
         nodeOpacity={1}
         nodeHoverOpacity={1}
         nodeHoverOthersOpacity={0.35}
@@ -127,7 +135,7 @@ export function SankeyFlow({ nodes, links, height = 500 }: SankeyFlowProps) {
                 color: colors.textPrimary,
                 fontSize: 14
               }}>
-                {(node as any).label || node.id}
+                {(node as SankeyNodeWithColor).label || node.id}
               </span>
             </div>
             <div style={{ 
@@ -155,9 +163,9 @@ export function SankeyFlow({ nodes, links, height = 500 }: SankeyFlowProps) {
               fontSize: 13,
               color: colors.textSecondary
             }}>
-              <span>{(link.source as any).label || link.source.id}</span>
+              <span>{(link.source as SankeyNodeWithColor).label || (link.source as { id: string }).id}</span>
               <span>→</span>
-              <span>{(link.target as any).label || link.target.id}</span>
+              <span>{(link.target as SankeyNodeWithColor).label || (link.target as { id: string }).id}</span>
             </div>
             <div style={{ 
               fontSize: 18, 

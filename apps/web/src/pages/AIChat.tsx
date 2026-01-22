@@ -38,7 +38,7 @@ const quickActions = [
 export default function AIChat() {
   const { colors } = useTheme()
   const { user } = useAuth()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const sessionId = searchParams.get('sessionId')
   
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -59,7 +59,7 @@ export default function AIChat() {
 
   const handleVoiceInput = () => {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-      // @ts-ignore
+      // @ts-expect-error - webkitSpeechRecognition not in standard types
       const SpeechRecognition = window.webkitSpeechRecognition || window.SpeechRecognition
       const recognition = new SpeechRecognition()
       recognition.lang = 'en-US'
@@ -68,7 +68,7 @@ export default function AIChat() {
 
       recognition.onstart = () => setIsListening(true)
       recognition.onend = () => setIsListening(false)
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event: SpeechRecognitionEvent) => {
         const transcript = event.results[0][0].transcript
         setInput((prev) => (prev ? prev + ' ' + transcript : transcript))
       }
@@ -477,7 +477,7 @@ export default function AIChat() {
           transition: 'all 0.2s'
         }}>
           <textarea
-            ref={inputRef as any}
+            ref={inputRef as React.RefObject<HTMLTextAreaElement>}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {

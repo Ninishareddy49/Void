@@ -43,9 +43,8 @@ const CATEGORY_COLORS: Record<string, string> = {
 }
 
 export default function Subscriptions() {
-  const { colors, theme } = useTheme()
+  const { colors, isDark } = useTheme()
   const { user } = useAuth()
-  const isDark = theme === 'dark'
 
   const [loading, setLoading] = useState(true)
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])

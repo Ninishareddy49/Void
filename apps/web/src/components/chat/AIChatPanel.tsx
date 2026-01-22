@@ -25,10 +25,9 @@ interface AIChatPanelProps {
   onClose: () => void
 }
 
-export function AIChatPanel({ isOpen, onClose }: AIChatPanelProps) {
-  const { colors, theme } = useTheme()
+export function AIChatPanel({ isOpen, onClose }: Readonly<AIChatPanelProps>) {
+  const { colors, isDark } = useTheme()
   const { user } = useAuth()
-  const isDark = theme === 'dark'
   
   const [messages, setMessages] = useState<ChatMessage[]>([
     {

@@ -27,6 +27,19 @@ interface FraudAlert {
   timestamp: string
 }
 
+interface TransactionData {
+  id: string
+  isFraud?: boolean
+  is_fraud?: boolean
+  fraudScore?: number
+  fraud_score?: number
+  userId?: string
+  user_id?: string
+  timestamp: string
+  fraud_reasons?: string[]
+  [key: string]: unknown
+}
+
 const chamferSm: React.CSSProperties = {
   clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)'
 }
@@ -54,7 +67,8 @@ export function FraudAlerts() {
       const result = await api.getTransactions(user.id, 500)
       
       // Fix mapping: API returns camelCase (isFraud), interface expects snake_case (is_fraud)
-      const mappedTransactions = (result.transactions as any[]).map(t => ({
+      const rawTransactions = result.transactions as unknown as TransactionData[]
+      const mappedTransactions = rawTransactions.map(t => ({
         ...t,
         is_fraud: t.isFraud || t.is_fraud || false,
         fraud_score: t.fraudScore || t.fraud_score || 0,
@@ -62,20 +76,20 @@ export function FraudAlerts() {
         timestamp: t.timestamp
       }))
       
-      const fraudulent = mappedTransactions.filter((t: any) => t.is_fraud || t.fraud_score > 0.4)
+      const fraudulent = mappedTransactions.filter(t => t.is_fraud || (t.fraud_score && t.fraud_score > 0.4))
       
-      const mappedAlerts: FraudAlert[] = fraudulent.map((txn: any) => {
+      const mappedAlerts: FraudAlert[] = fraudulent.map((txn) => {
         let risk: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' = 'MEDIUM'
         if (txn.fraud_score > 0.8) risk = 'CRITICAL'
         else if (txn.fraud_score > 0.6) risk = 'HIGH'
         
         return {
           id: txn.id,
-          transaction: txn,
+          transaction: txn as unknown as Transaction,
           fraud_score: txn.fraud_score,
           risk_level: risk,
           reasons: txn.fraud_reasons || ['Pattern mismatch detected', 'Unusual activity'],
-          status: 'pending',  
+          status: 'pending' as const,
           timestamp: txn.timestamp
         }
       })

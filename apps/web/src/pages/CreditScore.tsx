@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect, useCallback } from 'react'
+import { motion } from 'framer-motion'
 import { 
   ShieldCheck, TrendingUp, RefreshCw, Info, Loader2, 
   CreditCard, Wallet, Calendar, AlertTriangle, Sparkles,
@@ -184,10 +184,9 @@ function FactorCard({ factor, colors, delay }: { factor: any, colors: any, delay
 // --- MAIN PAGE COMPONENT ---
 
 export default function CreditScorePage() {
-  const { theme, colors } = useTheme()
+  const { isDark, colors } = useTheme()
   const { user } = useAuth()
   const navigate = useNavigate()
-  const isDark = theme === 'dark'
   
   const [data, setData] = useState<any>(null)
   const [history, setHistory] = useState<any[]>([])

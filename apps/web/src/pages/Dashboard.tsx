@@ -49,13 +49,12 @@ const CATEGORY_COLORS = ['#0096FF', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e', 
 const staggerContainer = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.1 } }
-}
-const staggerItem = { hidden: { y: 30, opacity: 0 }, show: { y: 0, opacity: 1, transition: { type: 'spring', damping: 20 } } }
+} as const
+const staggerItem = { hidden: { y: 30, opacity: 0 }, show: { y: 0, opacity: 1, transition: { type: 'spring' as const, damping: 20 } } }
 
 // ========== CREDIT SCORE GAUGE ==========
 function CreditScoreGauge({ score, size = 160 }: { score: number; size?: number }) {
-  const { colors, theme } = useTheme()
-  const isDark = theme === 'dark'
+  const { colors, isDark } = useTheme()
   const normalized = Math.max(0, Math.min(1, (score - 300) / 550))
   const circumference = 2 * Math.PI * (size * 0.4)
   const arcLength = circumference * 0.75
@@ -258,7 +257,8 @@ export function Dashboard() {
     const totalIncome = income.reduce((sum, t) => sum + Math.abs(t.amount), 0)
     const totalExpenses = regularExpenses.reduce((sum, t) => sum + Math.abs(t.amount), 0)
     const loanPayments = loanExpenses.reduce((sum, t) => sum + Math.abs(t.amount), 0)
-    const netCashFlow = totalIncome - totalExpenses - loanPayments
+    // Net = Income - Regular Expenses (loans shown separately, not subtracted here)
+    const netCashFlow = totalIncome - totalExpenses
     
     const categoryBreakdown: Record<string, number> = {}
     regularExpenses.forEach(t => { const cat = t.category || 'Other'; categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + Math.abs(t.amount) })
@@ -282,21 +282,46 @@ export function Dashboard() {
   // Balance trend data
   const balanceTrendData = useMemo(() => {
     if (allTransactions.length === 0) return []
+    
+    // Loan categories to exclude from balance trend
+    const loanCategories = ['Loan EMI', 'Insurance', 'Vehicle']
+    
     const nowDate = new Date()
-    const limit = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 90
+    // 1Y should show 365 days, not 90
+    const limit = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 365
     const startDate = new Date(); startDate.setDate(nowDate.getDate() - limit)
     const sortedAll = [...allTransactions].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-    const priorTxns = sortedAll.filter(t => new Date(t.timestamp) < startDate)
-    const windowTxns = sortedAll.filter(t => new Date(t.timestamp) >= startDate)
+    
+    // Filter out loan categories for balance calculation
+    const nonLoanTxns = sortedAll.filter(t => !loanCategories.includes(t.category || ''))
+    
+    const priorTxns = nonLoanTxns.filter(t => new Date(t.timestamp) < startDate)
+    const windowTxns = nonLoanTxns.filter(t => new Date(t.timestamp) >= startDate)
     let runningBalance = priorTxns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
     const dailyData: Record<string, { date: string; balance: number; expenses: number; income: number }> = {}
-    for (let i = 0; i <= limit; i++) {
+    
+    // For 1Y, aggregate by week to reduce data points
+    const aggregateBy = timeRange === 'year' ? 7 : 1
+    for (let i = 0; i <= limit; i += aggregateBy) {
       const d = new Date(startDate); d.setDate(d.getDate() + i)
       const dateStr = d.toISOString().split('T')[0]
       dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
     }
+    
     windowTxns.forEach(tx => {
-      const dateStr = tx.timestamp.split('T')[0]
+      // Find closest date bucket
+      const txDate = new Date(tx.timestamp)
+      let dateStr = tx.timestamp.split('T')[0]
+      
+      if (timeRange === 'year') {
+        // Aggregate to nearest week
+        const daysSinceStart = Math.floor((txDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24))
+        const weekBucket = Math.floor(daysSinceStart / 7) * 7
+        const bucketDate = new Date(startDate)
+        bucketDate.setDate(bucketDate.getDate() + weekBucket)
+        dateStr = bucketDate.toISOString().split('T')[0]
+      }
+      
       if (!dailyData[dateStr]) dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
       if (tx.type === 'CREDIT') { dailyData[dateStr].income += Math.abs(tx.amount); runningBalance += Math.abs(tx.amount) }
       else { dailyData[dateStr].expenses += Math.abs(tx.amount); runningBalance -= Math.abs(tx.amount) }

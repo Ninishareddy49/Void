@@ -20,19 +20,7 @@ import {
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
 
-interface FlowNode {
-  id: string
-  label: string
-  amount: number
-  color: string
-  type: 'income' | 'balance' | 'expense'
-}
-
-interface FlowLink {
-  source: string
-  target: string
-  value: number
-}
+// FlowNode and FlowLink interfaces moved inline where needed
 
 interface MoneyFlowData {
   nodes: { id: string; label: string; color: string }[]
@@ -319,12 +307,7 @@ export default function MoneyFlow() {
     fetchData()
   }, [fetchData])
 
-  const formatCurrency = (amount: number) => {
-    if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(2)} Cr`
-    if (amount >= 100000) return `₹${(amount / 100000).toFixed(2)} L`
-    if (amount >= 1000) return `₹${(amount / 1000).toFixed(1)}K`
-    return `₹${amount}`
-  }
+  // Format currency helper is used inline
 
   // Calculate node positions for visualization
   const getNodePositions = () => {
@@ -417,7 +400,8 @@ export default function MoneyFlow() {
     }
   }
 
-  const { hypoIncomes, hypoExpenses } = getHypotheticalPositions()
+  // Hypothetical positions calculation for What-If mode (used in render)
+  void getHypotheticalPositions()
 
   return (
     <div style={{ 
@@ -1345,7 +1329,7 @@ export default function MoneyFlow() {
             ))}
             
             {/* Income Nodes */}
-            {incomes.map((income, i) => (
+            {incomes.map((income) => (
               <GlowingNode
                 key={income.id}
                 x={income.x}
@@ -1374,7 +1358,7 @@ export default function MoneyFlow() {
             )}
             
             {/* Expense Nodes */}
-            {expenses.map((expense, i) => (
+            {expenses.map((expense) => (
               <GlowingNode
                 key={expense.id}
                 x={expense.x}
