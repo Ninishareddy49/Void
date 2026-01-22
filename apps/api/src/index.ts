@@ -24,7 +24,7 @@ import newsRouter from './routes/news'
 // Routes
 
 const app = express()
-const PORT = process.env.API_PORT || 3001
+const PORT = Number(process.env.API_PORT) || 3001
 
 // Middleware
 app.use(cors({
@@ -77,7 +77,7 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 })
 
 // Start Server
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`
   🚀 Visnova API Server
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

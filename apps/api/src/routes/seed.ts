@@ -44,8 +44,8 @@ function generateTransactions(userId: string, profile: 'professional' | 'student
   const now = new Date();
   const oneYearAgo = new Date(startDate);
   
-  // Monthly salary (for professional only)
-  const monthlySalary = profile === 'professional' ? randomBetween(80000, 150000) : randomBetween(15000, 30000);
+  // Monthly salary (for professional only) - Increased to ensure positive balance
+  const monthlySalary = profile === 'professional' ? randomBetween(250000, 400000) : randomBetween(25000, 45000);
   
   // Generate transactions day by day
   let currentDate = new Date(oneYearAgo);
@@ -72,8 +72,8 @@ function generateTransactions(userId: string, profile: 'professional' | 'student
       });
     }
     
-    // Daily spending patterns
-    const numTransactionsToday = randomBetween(1, 5);
+    // Daily spending patterns - Reduced frequency
+    const numTransactionsToday = randomBetween(0, 3);
     
     for (let i = 0; i < numTransactionsToday; i++) {
       const hour = randomBetween(8, 22);
@@ -421,6 +421,141 @@ router.get('/seed/clear', async (_req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to clear database',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+// Force seed specific user
+router.post('/seed/user', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    console.log(`🌱 Seeding user: ${email}...`);
+
+    // Check if user exists
+    let user = await prisma.user.findUnique({ where: { email } });
+    
+    // Hash password
+    const hashedPassword = await bcrypt.hash('password123', 10);
+
+    if (user) {
+        console.log(`User ${email} exists. clearing data...`);
+        // Clear related data
+        await prisma.alert.deleteMany({ where: { userId: user.id } });
+        await prisma.holding.deleteMany({ where: { portfolio: { userId: user.id } } });
+        await prisma.portfolio.deleteMany({ where: { userId: user.id } });
+        await prisma.subscription.deleteMany({ where: { userId: user.id } });
+        await prisma.creditScore.deleteMany({ where: { userId: user.id } });
+        await prisma.transaction.deleteMany({ where: { userId: user.id } });
+        await prisma.fraudRule.deleteMany({ where: { userId: user.id } });
+        await prisma.chatSession.deleteMany({ where: { userId: user.id } });
+        await prisma.auditLog.deleteMany({ where: { userId: user.id } });
+    } else {
+        // Create user
+         user = await prisma.user.create({
+            data: {
+              email,
+              name: email.split('@')[0], // Fallback name
+              password: hashedPassword,
+              role: 'USER',
+              avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email.split('@')[0]}`,
+            },
+          });
+    }
+
+    // Determine profile
+    const profile = email.includes('student') || email.includes('priya') ? 'student' : 'professional';
+    
+    // Update name if it's our known test users
+    if (email === 'arjun@visnova.com') {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { name: 'Arjun Sharma', role: 'USER' }
+      });
+    }
+
+    // Generate transactions
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    
+    const transactions = generateTransactions(user.id, profile, oneYearAgo);
+    
+    // Insert transactions in batches
+    const batchSize = 100;
+    for (let i = 0; i < transactions.length; i += batchSize) {
+      await prisma.transaction.createMany({
+        data: transactions.slice(i, i + batchSize),
+      });
+    }
+    
+    // Create Credit Score
+    await prisma.creditScore.create({
+        data: {
+          userId: user.id,
+          score: 785,
+          riskTier: 'EXCELLENT',
+          paymentHistory: 98,
+          creditUtilization: 15,
+          accountAge: 5.5,
+          creditMix: 85,
+          recentInquiries: 1,
+          explanation: 'Excellent credit profile with consistent payment history and low utilization.',
+          factors: JSON.stringify([
+            { name: 'Payment History', impact: 'Positive', description: '98% on-time payments' },
+            { name: 'Credit Utilization', impact: 'Positive', description: 'Only 15% utilization' },
+            { name: 'Account Age', impact: 'Positive', description: '5.5 years average' },
+          ]),
+        },
+    });
+
+    // Create Subscriptions (Common set)
+    await prisma.subscription.createMany({
+        data: [
+          { userId: user.id, name: 'Netflix Premium', amount: 649, frequency: 'MONTHLY', category: 'Entertainment', nextBillingDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), isActive: true },
+          { userId: user.id, name: 'Spotify', amount: 119, frequency: 'MONTHLY', category: 'Entertainment', nextBillingDate: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000), isActive: true },
+          { userId: user.id, name: 'Amazon Prime', amount: 1499, frequency: 'YEARLY', category: 'Shopping', nextBillingDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), isActive: true },
+        ],
+    });
+
+    // Create Portfolio
+     const portfolio = await prisma.portfolio.create({
+      data: {
+        userId: user.id,
+        name: 'Growth Portfolio',
+        totalValue: 485000,
+        riskProfile: 'AGGRESSIVE',
+      },
+    });
+    
+    await prisma.holding.createMany({
+      data: [
+        { portfolioId: portfolio.id, symbol: 'RELIANCE', name: 'Reliance Industries', quantity: 50, avgCost: 2400, currentPrice: 2850, assetType: 'STOCK' },
+        { portfolioId: portfolio.id, symbol: 'TCS', name: 'Tata Consultancy Services', quantity: 30, avgCost: 3500, currentPrice: 4200, assetType: 'STOCK' },
+        { portfolioId: portfolio.id, symbol: 'NIFTYBEES', name: 'Nippon Nifty BeES', quantity: 200, avgCost: 245, currentPrice: 268, assetType: 'ETF' },
+      ],
+    });
+
+    console.log(`✅ Successfully seeded user ${email}`);
+
+    res.json({
+        success: true,
+        message: `User ${email} seeded successfully`,
+        data: {
+            user: { email: user.email, name: user.name },
+            transactionCount: transactions.length
+        }
+    });
+
+  } catch (error) {
+    console.error('Seed user error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to seed user',
       error: error instanceof Error ? error.message : 'Unknown error',
     });
   }

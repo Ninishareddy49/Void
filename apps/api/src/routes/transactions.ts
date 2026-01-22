@@ -68,7 +68,13 @@ router.get('/stats', async (req, res) => {
       orderBy: { timestamp: 'desc' }
     })
     
-    // Calculate stats
+    // Calculate lifetime balance
+    const lifetimeStats = await prisma.transaction.aggregate({
+      where: { userId: userId as string },
+      _sum: { amount: true },
+    })
+
+    // Calculate 30-day stats from fetched transactions
     let totalIncome = 0
     let totalExpenses = 0
     const categoryBreakdown: Record<string, number> = {}
@@ -94,8 +100,29 @@ router.get('/stats', async (req, res) => {
     if (fraudCount > 3) riskLevel = 'HIGH'
     else if (fraudCount > 1) riskLevel = 'MEDIUM'
     
+    // Calculate lifetime balance separately
+    // Income (Positive) - Expenses (Negative/Debit)
+    // Note: In DB, DEBIT should allow calculating net, but if stored as positive, we need to distinguish.
+    // Based on seed.ts: CREDIT is positive, DEBIT is positive amount but type DEBIT.
+    // Aggregate sum won't work directly if amount is always positive. We need raw query or separate sums.
+    
+    const [lifetimeCredits, lifetimeDebits] = await Promise.all([
+        prisma.transaction.aggregate({
+            where: { userId: userId as string, type: 'CREDIT' },
+            _sum: { amount: true }
+        }),
+        prisma.transaction.aggregate({
+            where: { userId: userId as string, type: { not: 'CREDIT' } }, // DEBIT, SUBSCRIPTION etc
+            _sum: { amount: true }
+        })
+    ])
+
+    const allTimeIncome = Number(lifetimeCredits._sum.amount || 0)
+    const allTimeExpenses = Number(lifetimeDebits._sum.amount || 0)
+    const currentBalance = allTimeIncome - allTimeExpenses
+
     const stats = {
-      totalBalance: 24563 + totalIncome - totalExpenses, // Base balance
+      totalBalance: currentBalance, 
       monthlyIncome: totalIncome,
       monthlyExpenses: totalExpenses,
       netCashFlow: totalIncome - totalExpenses,
