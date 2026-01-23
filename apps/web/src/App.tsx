@@ -16,6 +16,7 @@ import WhatIf from './pages/WhatIf'
 import AIChat from './pages/AIChat'
 import Settings from './pages/Settings'
 import News from './pages/News'
+import { FinancialTerminal } from './pages/FinancialTerminal'
 import { Loader2 } from 'lucide-react'
 
 // Protected Route Component
@@ -75,6 +76,7 @@ function App() {
                 <Route path="what-if" element={<WhatIf />} />
                 <Route path="ai-chat" element={<AIChat />} />
                 <Route path="news" element={<News />} />
+                <Route path="terminal" element={<FinancialTerminal />} />
                 <Route path="settings" element={<Settings />} />
                 {/* Redirect old routes to Dashboard */}
                 <Route path="analytics" element={<Navigate to="/dashboard" replace />} />

@@ -1,7 +1,7 @@
+@import "tailwindcss";
+
 /* Import Premium Font */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
-@import "tailwindcss";
 
 /* ============================================
    VOID EXPENSIVE DESIGN SYSTEM
@@ -66,11 +66,7 @@
    BASE STYLES
    ============================================ */
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* Removed manual reset to allow Tailwind Preflight to work */
 
 html {
   scroll-behavior: smooth;
@@ -518,7 +514,20 @@ body {
    UTILITY OVERRIDES - NO ROUNDED CORNERS
    ============================================ */
 
-/* Remove all border-radius from common elements */
-.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full {
-  border-radius: 0 !important;
+/* Rounded corners allowed */
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
