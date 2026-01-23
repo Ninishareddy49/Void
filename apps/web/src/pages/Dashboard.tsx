@@ -295,26 +295,34 @@ export function Dashboard() {
     // Filter out loan categories for balance calculation
     const nonLoanTxns = sortedAll.filter(t => !loanCategories.includes(t.category || ''))
     
+    // Calculate prior balance (transactions before start date)
     const priorTxns = nonLoanTxns.filter(t => new Date(t.timestamp) < startDate)
     const windowTxns = nonLoanTxns.filter(t => new Date(t.timestamp) >= startDate)
-    let runningBalance = priorTxns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
-    const dailyData: Record<string, { date: string; balance: number; expenses: number; income: number }> = {}
+    const priorBalance = priorTxns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
     
     // For 1Y, aggregate by week to reduce data points
     const aggregateBy = timeRange === 'year' ? 7 : 1
+    
+    // Create date buckets
+    const dateBuckets: string[] = []
     for (let i = 0; i <= limit; i += aggregateBy) {
       const d = new Date(startDate); d.setDate(d.getDate() + i)
-      const dateStr = d.toISOString().split('T')[0]
-      dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
+      dateBuckets.push(d.toISOString().split('T')[0])
     }
     
+    // Initialize daily data with zeros
+    const dailyData: Record<string, { date: string; income: number; expenses: number }> = {}
+    dateBuckets.forEach(dateStr => {
+      dailyData[dateStr] = { date: dateStr, income: 0, expenses: 0 }
+    })
+    
+    // Aggregate transactions into date buckets
     windowTxns.forEach(tx => {
-      // Find closest date bucket
       const txDate = new Date(tx.timestamp)
       let dateStr = tx.timestamp.split('T')[0]
       
       if (timeRange === 'year') {
-        // Aggregate to nearest week
+        // Aggregate to nearest week bucket
         const daysSinceStart = Math.floor((txDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24))
         const weekBucket = Math.floor(daysSinceStart / 7) * 7
         const bucketDate = new Date(startDate)
@@ -322,13 +330,43 @@ export function Dashboard() {
         dateStr = bucketDate.toISOString().split('T')[0]
       }
       
-      if (!dailyData[dateStr]) dailyData[dateStr] = { date: dateStr, balance: runningBalance, expenses: 0, income: 0 }
-      if (tx.type === 'CREDIT') { dailyData[dateStr].income += Math.abs(tx.amount); runningBalance += Math.abs(tx.amount) }
-      else { dailyData[dateStr].expenses += Math.abs(tx.amount); runningBalance -= Math.abs(tx.amount) }
+      if (!dailyData[dateStr]) {
+        dailyData[dateStr] = { date: dateStr, income: 0, expenses: 0 }
+      }
+      
+      if (tx.type === 'CREDIT') {
+        dailyData[dateStr].income += Math.abs(tx.amount)
+      } else {
+        dailyData[dateStr].expenses += Math.abs(tx.amount)
+      }
     })
+    
+    // Sort by date and calculate running balance
     const sortedDays = Object.values(dailyData).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    let currentRun = priorTxns.reduce((acc, t) => acc + (t.type === 'CREDIT' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0)
-    return sortedDays.map(day => { currentRun += day.income - day.expenses; return { ...day, balance: currentRun } })
+    let runningBalance = priorBalance
+    
+    const result = sortedDays.map(day => {
+      runningBalance += day.income - day.expenses
+      return { 
+        date: day.date, 
+        balance: runningBalance, 
+        expenses: day.expenses,
+        income: day.income 
+      }
+    })
+    
+    // Debug: Log chart data
+    console.log('📊 Chart Debug:', {
+      totalTransactions: allTransactions.length,
+      windowTxns: windowTxns.length,
+      priorBalance,
+      sampleDays: result.slice(0, 5),
+      lastDays: result.slice(-5),
+      creditTxns: windowTxns.filter(t => t.type === 'CREDIT').length,
+      debitTxns: windowTxns.filter(t => t.type === 'DEBIT').length
+    })
+    
+    return result
   }, [allTransactions, timeRange])
 
   // Category data for pie chart
