@@ -3,7 +3,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { Layout } from './components/layout/Layout'
 import { Dashboard } from './pages/Dashboard'
-import { FraudAlerts } from './pages/FraudAlerts'
+import { FraudWorkspace } from './pages/fraud/FraudWorkspace'
 import { LoginPage } from './pages/LoginPage'
 import { SignupPage } from './pages/SignupPage'
 import { AdminLayout } from './components/layout/AdminLayout'
@@ -70,7 +70,7 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Layout />}>
                 <Route index element={<Dashboard />} />
-                <Route path="fraud" element={<FraudAlerts />} />
+                <Route path="fraud" element={<FraudWorkspace />} />
                 <Route path="investments" element={<Investments />} />
                 <Route path="money-flow" element={<MoneyFlow />} />
                 <Route path="what-if" element={<WhatIf />} />

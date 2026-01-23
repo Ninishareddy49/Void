@@ -20,6 +20,7 @@ import chatRouter from './routes/chat'
 import fraudRouter from './routes/fraud'
 import seedRouter from './routes/seed'
 import newsRouter from './routes/news'
+import adminRouter from './routes/admin'
 
 // Routes
 
@@ -64,6 +65,7 @@ app.use('/api/chat', chatRouter)
 app.use('/api/fraud', fraudRouter)
 app.use('/api', seedRouter)
 app.use('/api/news', newsRouter)
+app.use('/api/admin', adminRouter)
 
 // 404 Handler
 app.use((_req, res) => {

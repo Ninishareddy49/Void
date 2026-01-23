@@ -5,12 +5,28 @@ import { Prisma } from '@prisma/client'
 const router = Router()
 
 // GET /api/alerts - List alerts
+// Role-based access: ADMIN sees all, USER sees only their own
 router.get('/', async (req, res) => {
   try {
-    const { userId, type, severity, isRead, limit = '20', offset = '0' } = req.query
+    const { userId, type, severity, isRead, limit = '20', offset = '0', role, currentUserId } = req.query
     
     const where: Prisma.AlertWhereInput = {}
-    if (userId) where.userId = userId as string
+    
+    // Security: If no context provided, return nothing
+    if (!role && !currentUserId && !userId) {
+       return res.json({ alerts: [], total: 0, limit: Number(limit), offset: Number(offset) })
+    }
+    
+    // Role-based filtering
+    if (role !== 'ADMIN' && currentUserId) {
+      // Non-admin users can ONLY see their own alerts
+      where.userId = currentUserId as string
+    } else if (userId) {
+      // Admin can optionally filter by specific userId
+      where.userId = userId as string
+    }
+    // If role is ADMIN and no userId filter, show ALL alerts (fraud analyst view)
+    
     if (type) where.type = type as any
     if (severity) where.severity = severity as any
     if (isRead !== undefined) where.isRead = isRead === 'true'

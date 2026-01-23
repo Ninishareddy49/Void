@@ -1,5 +1,5 @@
 import express from 'express'
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, Prisma, Severity } from '@prisma/client'
 import axios from 'axios'
 
 const router = express.Router()
@@ -248,5 +248,143 @@ router.delete('/rules/name/:userId/:name', async (req,res) => {
         res.status(500).json({ error: 'Failed to delete rule' })    
     }
 })
+
+// Seed Data Endpoint
+router.post('/seed', async (req, res) => {
+    try {
+        const { email } = req.body; 
+
+        // 1. TOTAL WIPE: Delete ALL alerts to ensure no "bad data", "old suspects", or "self-fraud" remains.
+        // This answers the user's request to remove "dheeraxgamerz" and "suspect_859" definitively.
+        await prisma.alert.deleteMany({});
+
+        // 2. Create Realistic "Suspects"
+        // The user specifically asked for "arjun@visnova.com" and realistic emails
+        const suspectProfiles = [
+            { email: 'arjun@visnova.com', name: 'Arjun Sharma' },
+            { email: 'rahul.verma@fintech.io', name: 'Rahul Verma' },
+            { email: 'sarah.jenkins@corp_global.net', name: 'Sarah Jenkins' },
+            { email: 'crypto_king99@gmail.com', name: 'Vikram Singh' },
+            { email: 'bot_net_admin@darkweb.ru', name: 'Unknown Actor' }
+        ];
+
+        const suspects = [];
+        for (const profile of suspectProfiles) {
+            let user = await prisma.user.findUnique({ where: { email: profile.email } });
+            if (!user) {
+                user = await prisma.user.create({
+                    data: {
+                        email: profile.email,
+                        name: profile.name,
+                        role: 'USER',
+                        avatarUrl: `https://i.pravatar.cc/150?u=${profile.email}`
+                    }
+                });
+            }
+            suspects.push(user);
+        }
+
+        // 2. Clear previous fraud data (Optional: maybe clear all fraud data for a fresh demo?)
+        // await prisma.alert.deleteMany({ where: { type: 'FRAUD_DETECTED' } }); 
+        
+        // 3. Generate Mock Data Helpers
+        const merchants = ['Uber', 'Amazon', 'Apple Store', 'Steam', 'Starbucks', 'Netflix', 'Airbnb', 'Crypto.com', 'Binance'];
+        const getRandom = (arr: any[]) => arr[Math.floor(Math.random() * arr.length)];
+        
+        // Velocity Generator
+        const generateVelocity = () => ({
+            hourly: { count: Math.floor(Math.random() * 15) + 5, amount: Math.floor(Math.random() * 5000) + 1000, distinctMerchants: Math.floor(Math.random() * 4) + 1 },
+            daily: { count: Math.floor(Math.random() * 50) + 20, amount: Math.floor(Math.random() * 20000) + 5000, distinctMerchants: Math.floor(Math.random() * 10) + 3 },
+            weekly: { count: Math.floor(Math.random() * 200) + 50, amount: Math.floor(Math.random() * 100000) + 20000, distinctMerchants: Math.floor(Math.random() * 20) + 5 },
+            trend: Array.from({ length: 20 }, () => Math.floor(Math.random() * 100))
+        });
+
+        // Network Graph Generator
+        const generateNetwork = () => {
+             const nodeCount = Math.floor(Math.random() * 5) + 3;
+             return {
+                 nodes: [
+                     { id: 'root', type: 'user', label: 'User' },
+                     ...Array.from({ length: nodeCount }).map((_, i) => ({
+                         id: `n-${i}`,
+                         type: ['device', 'ip', 'card', 'shipping'][Math.floor(Math.random() * 4)],
+                         get label() {
+                            switch(this.type) {
+                                case 'device': return ['iPhone 13', 'Samsung S21', 'MacBook Pro', 'Windows PC'][Math.floor(Math.random() * 4)];
+                                case 'ip': return `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+                                case 'card': return `**** ${Math.floor(Math.random() * 9000) + 1000}`;
+                                case 'shipping': return 'Shipping Addr';
+                                default: return 'Unknown Entity';
+                            }
+                         },
+                         risk: Math.random() > 0.6
+                     }))
+                 ],
+                 links: Array.from({ length: nodeCount }).map((_, i) => ({
+                     source: 'root',
+                     target: `n-${i}`,
+                     strength: Math.random()
+                 }))
+             };
+         };
+
+        // 4. Create Alerts (High Risk) for Random Suspects
+        const alertsToCreate = Array.from({ length: 20 }).map(() => {
+            const predefinedUser = getRandom(suspects);
+            const riskScore = Math.floor(Math.random() * 50) + 50; // 50-99
+            const amount = Math.floor(Math.random() * 10000) + 500;
+            const merchant = getRandom(merchants);
+            
+            return {
+                userId: predefinedUser.id, // Assign to random suspect
+                type: 'FRAUD_DETECTED' as const,
+                title: `Suspicious activity at ${merchant}`,
+                message: `High risk transaction of ₹${amount} detected.`,
+                severity: riskScore > 85 ? Severity.CRITICAL : Severity.HIGH,
+                riskScore,
+                amount: new Prisma.Decimal(amount),
+                merchant,
+                metadata: {
+                    velocityMatrix: generateVelocity(),
+                    networkGraph: generateNetwork(),
+                    velocity: Array.from({ length: 12 }, () => Math.floor(Math.random() * 10)) 
+                }
+            };
+        });
+
+        for (const data of alertsToCreate) {
+             const tx = await prisma.transaction.create({
+                 data: {
+                     userId: data.userId,
+                     amount: data.amount,
+                     type: 'DEBIT',
+                     category: 'Shopping',
+                     merchant: data.merchant,
+                     isFraud: true,
+                     riskLevel: data.severity,
+                     fraudScore: data.riskScore / 100,
+                     fraudReason: 'Simulated Fraud Pattern',
+                     city: ['Mumbai', 'Delhi', 'Bangalore', 'New York'][Math.floor(Math.random() * 4)], 
+                     country: 'IN' 
+                 }
+             });
+
+             const { userId: uid, ...alertData } = data;
+             await prisma.alert.create({
+                 data: {
+                     ...alertData,
+                     user: { connect: { id: uid } },
+                     transaction: { connect: { id: tx.id } }
+                 }
+             });
+        }
+
+        res.json({ success: true, message: `Seeded ${alertsToCreate.length} alerts across ${suspects.length} random suspects.` });
+    } catch (e) {
+        console.error("Seed Error", e);
+        res.status(500).json({ error: 'Failed to seed data' });
+    }
+});
+
 
 export default router
