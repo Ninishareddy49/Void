@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { NavRail } from './NavRail';
 import { AlertQueue } from './AlertQueue';
 import { InvestigationBlade } from './InvestigationBlade';
 import { useFraudStore } from './fraudStore';
@@ -7,7 +6,8 @@ import { AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 
 export function FraudWorkspace() {
-  const [activeView, setActiveView] = useState<'queue' | 'cases' | 'rules'>('queue');
+  const [activeView] = useState<'queue' | 'cases' | 'rules'>('queue');
+
   const { selectedAlert, fetchAlerts, seedData, isLoading } = useFraudStore();
   const { user } = useAuth();
 
@@ -25,11 +25,8 @@ export function FraudWorkspace() {
   };
 
   return (
-    <div className="flex h-screen w-full bg-[#050505] text-gray-300 font-mono overflow-hidden">
-      {/* 1. Navigation Rail (Collapsed Context Switcher) */}
-      <NavRail activeView={activeView} onViewChange={setActiveView} />
-
-      {/* 2. Main Content Area */}
+    <div className="flex h-full w-full bg-[#050505] text-gray-300 font-mono overflow-hidden" style={{ minHeight: 'calc(100vh - 80px)' }}>
+      {/* Main Content Area - No separate NavRail since we're inside the Layout sidebar */}
       <div className="flex-1 flex overflow-hidden">
         {activeView === 'queue' ? (
           <div className="flex-1 flex">
@@ -49,10 +46,10 @@ export function FraudWorkspace() {
               <AlertQueue />
             </div>
 
-            {/* 3. The Investigation Blade (Context Panel) */}
+            {/* The Investigation Blade (Context Panel) */}
             <AnimatePresence mode="wait">
               {selectedAlert && (
-                <div className="w-[450px] min-w-[450px] shrink-0 bg-[#0A0A0A] border-l border-[#1a1a1a] flex flex-col shadow-2xl z-20">
+                <div className="w-[480px] min-w-[400px] max-w-[500px] shrink-0 bg-[#0A0A0A] border-l border-[#1a1a1a] flex flex-col shadow-2xl z-20">
                   <InvestigationBlade alertId={selectedAlert} />
                 </div>
               )}

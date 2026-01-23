@@ -83,12 +83,12 @@ export function VelocityMatrix({ data }: { data: VelocityData }) {
       </div>
 
       {/* Footer / Trend */}
-      <div className="p-3 bg-[#0a0a0a] border-t border-[#1a1a1a]">
+      <div className="p-3 pr-4 bg-[#0a0a0a] border-t border-[#1a1a1a]">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
             <span className="text-[10px] text-gray-500 uppercase tracking-wider flex items-center gap-2 shrink-0">
                 <TrendingUp size={12} /> Velocity Trend (Last 20 Events)
             </span>
-            <span className="text-[10px] text-blue-400 shrink-0">High Velocity Detected</span>
+            <span className="text-[10px] text-blue-400 shrink-0 whitespace-nowrap">High Velocity Detected</span>
         </div>
         <TrendSparkline data={data.trend} />
       </div>

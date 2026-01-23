@@ -1,5 +1,5 @@
 import { useState, createContext, useContext } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { useTheme } from '../../context/ThemeContext'
@@ -20,13 +20,18 @@ export function Layout() {
   const isMobile = useIsMobile()
   const isTablet = useIsTablet()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const location = useLocation()
 
   const toggleSidebar = () => setSidebarOpen(!sidebarOpen)
   const closeSidebar = () => setSidebarOpen(false)
 
+  // Pages that need full-width layout without padding
+  const isFullWidthPage = location.pathname.includes('/fraud')
+
   // Determine sidebar width and main content margin
   const sidebarWidth = isMobile ? 0 : isTablet ? 60 : 240
   const showOverlay = isMobile && sidebarOpen
+
 
   return (
     <SidebarContext.Provider value={{ isOpen: sidebarOpen, toggle: toggleSidebar, close: closeSidebar }}>
@@ -91,7 +96,7 @@ export function Layout() {
           {/* Main Content Area */}
           <main style={{ 
             flex: 1, 
-            padding: isMobile ? '16px' : isTablet ? '24px' : '40px', 
+            padding: isFullWidthPage ? 0 : (isMobile ? '16px' : isTablet ? '24px' : '40px'), 
             overflowY: 'auto' 
           }}>
             <Outlet />
