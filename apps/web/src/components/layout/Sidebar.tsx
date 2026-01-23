@@ -16,7 +16,8 @@ import {
   Droplets,
   Clock,
   Newspaper,
-  X
+  X,
+  Terminal
 } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
@@ -41,6 +42,7 @@ const navigationItems = [
       { icon: Newspaper, label: 'News Hub', path: '/dashboard/news' },
       { icon: Droplets, label: 'Money Flow', path: '/dashboard/money-flow' },
       { icon: Clock, label: 'What-If Machine', path: '/dashboard/what-if' },
+      { icon: Terminal, label: 'Terminal', path: '/dashboard/terminal' },
     ]
   }
 ]
