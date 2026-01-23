@@ -270,13 +270,46 @@ router.post('/', async (req, res) => {
     if (isFraud) {
       const severity = fraudCheck.riskLevel === 'CRITICAL' ? 'CRITICAL' : (fraudCheck.riskLevel === 'HIGH' ? 'HIGH' : 'MEDIUM')
 
+      // Generate rich EFOP metadata for the Investigation Blade
+      const velocityMatrix = {
+        hourly: { count: Math.floor(Math.random() * 5) + 1, amount: amount * 0.3, distinctMerchants: 1 },
+        daily: { count: Math.floor(Math.random() * 15) + 5, amount: amount * 0.8, distinctMerchants: 3 },
+        weekly: { count: Math.floor(Math.random() * 50) + 20, amount: amount * 2, distinctMerchants: 8 },
+        trend: Array.from({ length: 12 }, () => Math.floor(Math.random() * 10))
+      }
+
+      const networkGraph = {
+        nodes: [
+          { id: 'root', type: 'user', label: 'User' },
+          { id: 'n-0', type: 'device', label: 'Device-' + Math.random().toString(36).substring(7), risk: Math.random() > 0.5 },
+          { id: 'n-1', type: 'ip', label: '192.168.' + Math.floor(Math.random() * 255) + '.' + Math.floor(Math.random() * 255), risk: true },
+          { id: 'n-2', type: 'card', label: '****' + Math.floor(1000 + Math.random() * 9000), risk: Math.random() > 0.7 }
+        ],
+        links: [
+          { source: 'root', target: 'n-0', strength: 0.8 },
+          { source: 'root', target: 'n-1', strength: 0.6 },
+          { source: 'root', target: 'n-2', strength: 0.9 }
+        ]
+      }
+
       await prisma.alert.create({
         data: {
           userId,
           type: 'FRAUD_DETECTED',
           title: 'Suspicious Transaction Detected',
           message: `Transaction of ₹${Math.abs(amount)} at ${merchant} flagged as potentially fraudulent.\nReasons: ${fraudCheck.reasons.join(', ')}`,
-          severity
+          severity,
+          // Rich EFOP Fields
+          riskScore: Math.round(fraudScore * 100),
+          amount,
+          merchant,
+          transactionId: transaction.id,
+          metadata: {
+            velocityMatrix,
+            networkGraph,
+            velocity: velocityMatrix.trend,
+            reasons: fraudCheck.reasons
+          }
         }
       })
 

@@ -12,7 +12,6 @@ import { TransactionGenerator } from './pages/admin/TransactionGenerator'
 import { FraudMonitor } from './pages/admin/FraudMonitor'
 import Investments from './pages/Investments'
 import MoneyFlow from './pages/MoneyFlow'
-import WhatIf from './pages/WhatIf'
 import AIChat from './pages/AIChat'
 import Settings from './pages/Settings'
 import News from './pages/News'
@@ -73,7 +72,6 @@ function App() {
                 <Route path="fraud" element={<FraudWorkspace />} />
                 <Route path="investments" element={<Investments />} />
                 <Route path="money-flow" element={<MoneyFlow />} />
-                <Route path="what-if" element={<WhatIf />} />
                 <Route path="ai-chat" element={<AIChat />} />
                 <Route path="news" element={<News />} />
                 <Route path="terminal" element={<FinancialTerminal />} />

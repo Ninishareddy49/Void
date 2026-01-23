@@ -14,7 +14,6 @@ import {
   ChevronDown,
   Plus,
   Droplets,
-  Clock,
   Newspaper,
   X,
   Terminal
@@ -41,7 +40,6 @@ const navigationItems = [
     items: [
       { icon: Newspaper, label: 'News Hub', path: '/dashboard/news' },
       { icon: Droplets, label: 'Money Flow', path: '/dashboard/money-flow' },
-      { icon: Clock, label: 'What-If Machine', path: '/dashboard/what-if' },
       { icon: Terminal, label: 'Terminal', path: '/dashboard/terminal' },
     ]
   }
