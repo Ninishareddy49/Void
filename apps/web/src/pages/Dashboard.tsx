@@ -205,6 +205,80 @@ interface ApiTransaction {
   merchant: string | null; timestamp: string; isFraud: boolean; fraudScore: number
 }
 
+// ========== CREDIT SCORE MODAL ==========
+function CreditScoreModal({ data, onClose }: { data: any; onClose: () => void }) {
+  const { colors, isDark } = useTheme()
+  if (!data) return null
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}
+      onClick={onClose}>
+      <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()}
+        style={{ background: colors.bgCard, border: `1px solid ${colors.border}`, borderRadius: 24, padding: 32, width: '100%', maxWidth: 500, boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)', position: 'relative', overflow: 'hidden' }}>
+        
+        {/* Glow effect */}
+        <div style={{ position: 'absolute', top: -100, right: -100, width: 300, height: 300, background: 'radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: 24 }}>
+          <div>
+            <h2 style={{ fontSize: 24, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>Credit Health</h2>
+            <p style={{ color: colors.textMuted, marginTop: 4 }}>Last updated just now</p>
+          </div>
+          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: colors.textMuted, cursor: 'pointer', padding: 8 }}>✕</button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 32, padding: 24, background: colors.bgElevated, borderRadius: 16 }}>
+          <div style={{ position: 'relative' }}>
+            <CreditScoreGauge score={data.score} size={100} />
+          </div>
+          <div>
+            <div style={{ fontSize: 32, fontWeight: 800, color: data.score >= 740 ? '#10b981' : data.score >= 670 ? '#f59e0b' : '#ef4444' }}>
+              {data.score}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: '1px' }}>
+              {data.score >= 800 ? 'Excellent' : data.score >= 740 ? 'Very Good' : data.score >= 670 ? 'Good' : 'Fair'}
+            </div>
+          </div>
+        </div>
+
+        <h3 style={{ fontSize: 14, fontWeight: 600, color: colors.textMuted, marginBottom: 16, textTransform: 'uppercase', letterSpacing: '1px' }}>Impact Factors</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {[
+            { label: 'Payment History', value: '100%', impact: 'High', color: '#10b981' },
+            { label: 'Credit Utilization', value: '12%', impact: 'High', color: '#10b981' },
+            { label: 'Account Age', value: '4.2 yrs', impact: 'Medium', color: '#f59e0b' },
+            { label: 'Total Accounts', value: '8', impact: 'Low', color: '#3b82f6' }
+          ].map((factor, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', borderRadius: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: factor.color }} />
+                <span style={{ fontSize: 14, fontWeight: 500, color: colors.textPrimary }}>{factor.label}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: colors.textPrimary }}>{factor.value}</span>
+                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: factor.color + '20', color: factor.color, fontWeight: 600 }}>{factor.impact}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop: 24, padding: 16, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.2)', borderRadius: 12 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+            <Sparkles size={14} color="#3b82f6" />
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>AI INSIGHT</span>
+          </div>
+          <p style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 1.5, margin: 0 }}>
+            Your simulated credit score is excellent. Keeping utilization below 10% could boost this to 800+ in 3 months.
+          </p>
+        </div>
+
+      </motion.div>
+    </motion.div>
+  )
+}
+
 // ========== MAIN DASHBOARD ==========
 export function Dashboard() {
   const { colors } = useTheme()
@@ -219,6 +293,7 @@ export function Dashboard() {
   
   // Credit Score State
   const [creditScore, setCreditScore] = useState<number>(750)
+  const [showScoreModal, setShowScoreModal] = useState(false)
   
   // Subscriptions State
   interface SubData { id?: string; name: string; category: string; amount: number; nextBillingDate: string }
@@ -424,6 +499,10 @@ export function Dashboard() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '16px' : '24px' }}>
+      <AnimatePresence>
+        {showScoreModal && <CreditScoreModal data={{ score: creditScore }} onClose={() => setShowScoreModal(false)} />}
+      </AnimatePresence>
+
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
@@ -533,9 +612,9 @@ export function Dashboard() {
             {/* Credit Score */}
             <Card3D delay={0.1} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
               <CreditScoreGauge score={creditScore} size={130} />
-              <motion.div whileHover={{ x: 4 }} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 8, cursor: 'pointer', color: colors.accent, fontSize: 11, fontWeight: 600 }}>
+              <motion.button onClick={() => setShowScoreModal(true)} whileHover={{ x: 4 }} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: 4, marginTop: 8, cursor: 'pointer', color: colors.accent, fontSize: 11, fontWeight: 600 }}>
                 View details <ChevronRight size={14} />
-              </motion.div>
+              </motion.button>
             </Card3D>
 
             {/* Subscriptions Summary */}
